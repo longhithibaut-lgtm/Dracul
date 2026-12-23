@@ -341,9 +341,10 @@ export class RoomScene extends Phaser.Scene {
     const lights = () => near([...(this.enemies.getChildren() as Sprite[]).filter((e) => e.body?.enable && (['priest', 'inquisitor', 'bourreau', 'nourrice', 'matrice'].includes(e.getData('kind')) || ['ignite', 'fire', 'raise', 'toll'].includes(e.getData('state'))))
       .map((e) => ({ ...(e.getData('kind') === 'nourrice' ? Nourrice.lamp(e) : e.getData('kind') === 'matrice' ? Matrice.lamp(e) : Foes.lamp(e)), lit: true, I: this.glow(e) })),
     ...(this.enemies.getChildren() as Sprite[]).flatMap((e) => !e.body?.enable ? [] : e.getData('kind') === 'tireur' ? Tireur.lights(e, this.time.now) : e.getData('kind') === 'miroitier' ? Miroitier.lights(e, this.time.now) : []), // a Tireur's ember, a Miroitier's lantern, glare and beam
-    ...this.lanterns, ...(this.haven?.lights() ?? []), ...(this.prologue?.lights() ?? []),
+    ...this.lanterns, ...(this.haven?.lights() ?? []),
       ...this.bearers.map((b) => ({ x: b.x, y: b.y, h: 14, lit: true, I: T.haunts.lightI }))]); // a patrol's carried lantern
     if (this.beat && this.layout === 'refuge') this.room.look = { ...this.room.look, torch: PROLOGUE_REFUGE.torch }; // the prologue's: its candles dead
+    if (this.beat && this.layout === 'hall') Prologue.dawn(this, this.room); // and the Dawn in the crypt
     if (this.room.zone) Dark.light(this, this.hero, this.enemies, lights, pools, [ZONES[this.room.zone.id].SW, ZONES[this.room.zone.id].SH], this.room.look, this.room.zone.chunks.quads);
     else Dark.light(this, this.hero, this.enemies, lights, pools, [this.room.width, this.room.height], this.room.look);
     this.propBoxes = this.room.obstacles.getChildren().map((o) => o.body as Phaser.Physics.Arcade.StaticBody);

@@ -37,7 +37,10 @@ le coup chargé (il ramène la griffe en arrière puis se cabre, griffe haute, s
 coup lâché, l'attaque dans l'ombre (une détente basse, le manteau ouvert comme des ailes, la doublure violette dehors),
 la riposte (enfoncée au ventre, arrachée vers le haut). Mouvement secondaire cuit par image : le manteau, la lanterne et
 les cheveux traînent et se balancent (marche, demi-tour pivoté, départ penché, arrivée accroupie hors de la brume) ;
-sac plein, il marche voûté, la tête basse. Dans le noir : ses yeux brûlent par-dessus l'ombre (plus fort quand il guette
+sac plein, il marche voûté, la tête basse. Allongé, assis, il a ses propres images, jamais son sprite debout couché
+(`tools/art/grand/wake.mjs`) : le corps à plat sur la pierre, le visage vers la caméra, les cheveux défaits, le manteau
+ouvert sous lui, doublure violette dehors et tombant sur le flanc ; sa lanterne y est éteinte. Un mort se lit d'abord
+comme un corps : membres écartés, étoffe sous lui, une seule tache de sang. Dans le noir : ses yeux brûlent par-dessus l'ombre (plus fort quand il guette
 ou charge), griffes de corne qui prennent le liseré froid ; ses pas soulèvent la poussière des tombes ou éclaboussent le
 sang au sol. La Nourrice des goules, gardienne des catacombes, « la Matrice »
 (`docs/maquettes/boss-nourrice-B-matrice.png`), rendue hors ligne depuis le modèle de la maquette (`tools/art/matrice.gen.mjs`) :
@@ -68,7 +71,10 @@ plus denses ; le front atteint la tête quand le répit finit, puis des flammes 
 Jamais de barre ni de carrés blancs.
 
 **Lieux** : le refuge validé (`docs/maquettes/refuge-*.png`, `refuge2-*.png`, plan dans `docs/lore.md`) ; la crypte (`tools/art/rooms/crypt.mjs`) : dalles crasseuses, médaillons gravés sous deux rais
-de lune, cercueils moisis sur leurs socles, piliers à torche, braseros, bougies, ossuaire, os et vieux sang ; le cloître
+de lune, cercueils moisis sur leurs socles, piliers à torche, braseros, bougies, ossuaire, os et vieux sang ; dans le prologue seulement, sa voûte fendue
+laisse tomber l'Aube d'un mur à l'autre (`tools/art/crypt-dawn.gen.mjs`) : blanche au cœur, bord net, pierres tombées de la
+voûte et ombre du pilier dedans, lames de lumière en biais dans la poussière, braseros voisins réduits aux braises (près de
+l'Aube, aucun feu ne brille autant qu'elle ; jamais jaune sur cette palette : il tombe dans le vert de la lanterne) ; le cloître
 sous l'Aube (`docs/maquettes/cloitre.png`, `tools/art/rooms/cloister.mjs`) : soleil sacré dur venu d'en haut à gauche,
 ombres froides nettes, plus clair que les cryptes ; le soleil y est le danger, l'ombre l'abri ; la nef
 (`tools/art/rooms/nave.mjs`) : tapis rouge pourri entre deux rangées de piliers brisés, rosaces sous la lune ;

@@ -97,9 +97,11 @@ check(await until(`window.S().prologue?.beat === 'pieu'`, 12000), 'the three cap
 await play(3000);
 await shot('pieu');
 await press('KeyF');
-await play(350);
+await play(1250);
 await shot('pieu-arrache');
-await play(1200);
+await play(1100);
+await shot('assis');
+await play(4300);
 await shot('debout');
 check((await state()).beat === 'rat', 'F tears the stake out: he rises');
 // ---- 3. Le rat ----
@@ -194,9 +196,9 @@ check(await until(`window.S().prologue.beat === 'cercueil'`, 15000), 'the four c
 await shot('rat-parti');
 await walk(R.mine.x, R.mine.y, 6, 10000);
 await press('KeyF');
-await play(700);
+await play(1500);
 await shot('couche');
-await play(2600);
+await play(3200);
 await shot('dracul');
 check(await until(`window.S().layout === 'refuge' && !window.S().prologue && window.S().sys.isActive()`, 8000), 'the title, then the refuge: the save begins');
 check(await run(() => JSON.parse(localStorage.getItem('dracul.save')).prologue === true), 'saved: prologue done');

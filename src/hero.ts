@@ -160,6 +160,15 @@ export function show(s: Phaser.Physics.Arcade.Sprite, look: HeroLook) {
   st.shadow.setAlpha(look.swarm ? 0 : look.dashing ? 0.45 : 1).setScale(look.dashing ? 0.375 : 0.5);
 }
 
+/** A scene draws him (prologue.ts) instead of show(): this frame of his sheet, his lantern burning at `lamp` (0: dead),
+ *  standing on the floor (his shade under him) or laid on something. */
+export function pose(s: Phaser.Physics.Arcade.Sprite, frame: string, lamp: number, standing = false) {
+  const st = states.get(s)!;
+  s.setFrame(frame).setFlipX(false).setData('lamp', lamp);
+  st.shadow.setAlpha(Number(standing));
+  embers(s, st, st.was, s.scene.time.now);
+}
+
 // Sheet px of this frame (customData) to room px, as dark.ts hangs his lantern.
 function at(s: Phaser.Physics.Arcade.Sprite, [x, y]: [number, number]) {
   const tl = s.getTopLeft();

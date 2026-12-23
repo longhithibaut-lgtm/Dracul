@@ -409,6 +409,7 @@ export function light(scene: Phaser.Scene, hero: Sprite, enemies: Phaser.Physics
     // The lantern glass in his hand, wherever this frame of his sheet has it (hero.ts).
     const [ax, ay] = (hero.frame.customData as { lamp: [number, number] }).lamp, tl = hero.getTopLeft();
     const lx = Math.round(tl.x! + (hero.flipX ? hero.frame.width - ax : ax) * hero.scaleX), ly = Math.round(tl.y! + ay * hero.scaleY), feet = hero.body!.bottom;
+    const lit = hero.visible ? (hero.getData('lamp') as number | undefined) ?? 1 : 0; // his lantern: dead, catching (hero.ts pose())
     // Eyes over the dark: each sprite's own eye pixels (its sheet's '*' frames), placed like it.
     for (const s of [hero, ...(enemies.getChildren() as Sprite[])]) {
       const fr = `${s.frame.name.replace('!', '')}*`;
@@ -439,8 +440,8 @@ export function light(scene: Phaser.Scene, hero: Sprite, enemies: Phaser.Physics
       f.frame = (f.frame + 1) % 97;
     }
     f.torch = torch * (look.torch ?? 1);
-    f.lamp = [lx, feet + 1, feet - ly, hero.visible ? look.lamp[0] * lamp0 : 0];
-    f.glass = [lx, ly, hero.visible ? lamp0 : 0];
+    f.lamp = [lx, feet + 1, feet - ly, look.lamp[0] * lamp0 * lit];
+    f.glass = [lx, ly, lamp0 * lit];
     f.night = [hero.x, feet, 90, look.night];
     f.order = lights().filter((l) => l.lit).slice(0, 4).map((l): V4 => [l.x, l.y, l.I, l.h]);
     f.pools = pools().filter((p) => p.k > 0).slice(0, 4).map((p): V4 => [p.x, p.y, p.k, p.soft]);
