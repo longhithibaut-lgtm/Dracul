@@ -56,7 +56,10 @@ elle se prépare), ses yeux, les maillons de ses laisses, sa peau cendrée. Vesn
 refuge (`tools/art/maquettes/hub3/chiefs3.mjs`), ses rats sur elle, rendue comme le Rongé (`tools/art/vesna.gen.mjs`).
 
 **Lieux** : le refuge validé (`docs/maquettes/refuge-*.png`, `refuge2-*.png`, plan dans `docs/lore.md`) ; la crypte (`tools/art/rooms/crypt.mjs`) : dalles crasseuses, médaillons gravés sous deux rais
-de lune, cercueils moisis sur leurs socles, piliers à torche, braseros, bougies, ossuaire, os et vieux sang ; le cloître
+de lune, cercueils moisis sur leurs socles, piliers à torche, braseros, bougies, ossuaire, os et vieux sang ; dans le prologue seulement, sa voûte fendue
+laisse tomber l'Aube d'un mur à l'autre (`tools/art/crypt-dawn.gen.mjs`) : blanche au cœur, bord net, pierres tombées de la
+voûte et ombre du pilier dedans, lames de lumière en biais dans la poussière, braseros voisins réduits aux braises (près de
+l'Aube, aucun feu ne brille autant qu'elle ; jamais jaune sur cette palette : il tombe dans le vert de la lanterne) ; le cloître
 sous l'Aube (`docs/maquettes/cloitre.png`, `tools/art/rooms/cloister.mjs`) : soleil sacré dur venu d'en haut à gauche,
 ombres froides nettes, plus clair que les cryptes ; le soleil y est le danger, l'ombre l'abri ; la nef
 (`tools/art/rooms/nave.mjs`) : tapis rouge pourri entre deux rangées de piliers brisés, rosaces sous la lune ;

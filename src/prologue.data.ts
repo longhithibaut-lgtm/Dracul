@@ -62,14 +62,14 @@ export const readMs = (text: string) => 1600 + 55 * text.length;
 type P = { x: number; y: number };
 /** The crypt (layout 'hall', src/crypt.data.ts), room px. His sarcophagus (the top-left one: BOXES [73, 220, 46, 14]):
  *  where he lies, where he stands up; the three others, emptied, their wax seals broken; the rat's way, stop by stop;
- *  the ghoul at its meal; the ray across the floor (y from, to; the mist's 43 px cross it); the rat's slit beside it. */
+ *  the ghoul at its meal; the Dawn across the floor (y from, to, at its widest: crypt-dawn.data.ts has the floor it burns; the mist's 43 px cross it); the rat's slit beside it. */
 export const CRYPT = {
   lie: { x: 96, y: 224 }, rise: { x: 96, y: 246 },
   seals: [{ x: 392, y: 227 }, { x: 104, y: 377 }, { x: 380, y: 377 }] as P[],
   way: [{ x: 160, y: 262 }, { x: 368, y: 258 }, { x: 330, y: 352 }] as P[], // past the top-right sarcophagus, toward the ghoul
   hide: { x: 316, y: 404 }, // the slab the rat slips under
   ghoul: { x: 262, y: 420 }, meal: { x: 248, y: 428 },
-  ray: [500, 526] as [number, number], slit: { x: 22, y: 488 }, beyond: { x: 22, y: 540 },
+  ray: [497, 531] as [number, number], slit: { x: 22, y: 488 }, beyond: { x: 22, y: 540 },
   stairs: { x: 240, y: 580 },
 };
 /** The necropolis, around its doors (where the redesign may move them): the crossbowman's post on the parvis in front

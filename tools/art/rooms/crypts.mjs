@@ -39,7 +39,7 @@ export function plan({ props, pits = [], start, spawns, spots, sections, gift = 
 
 // ---------- the floor ----------
 export const MOON = (() => { const d = [-0.42, -0.3, 0.86], l = Math.hypot(...d); return d.map((v) => v / l); })(); // toward the moon
-const VAULT = 340; // the vault's height: the oculi are cut in it above each medallion
+export const VAULT = 340; // the vault's height: the oculi are cut in it above each medallion
 /** The vault's oculi letting the moon fall onto the floor rows `rows` ([row, size]): world x, y, radius. */
 export const oculi = (rows) => rows.map(([y, s]) => { const t = VAULT / MOON[2]; return [wx(CX) + MOON[0] * t, wy(y) + MOON[1] * t, 100 * s]; });
 

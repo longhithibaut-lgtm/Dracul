@@ -32,7 +32,7 @@ export const PLAN = plan({
   sections: [432, 248],
 });
 
-const HOLES = oculi(MEDS);
+export const HOLES = oculi(MEDS);
 const env = ground(floor({
   wax: CANDLES,
   meds: MEDS,
