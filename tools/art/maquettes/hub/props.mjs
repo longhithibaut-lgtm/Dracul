@@ -15,16 +15,19 @@ const flame = { alb: [0, 0, 0], emi: [2.6, 1.2, 0.3], noAO: true, noShadow: true
 const bloodLiquid = (x, y) => ({ alb: mix(L('#140102'), L('#260206'), vn3(x * 0.2, y * 0.2, 0, 4)), spec: 0.7, gloss: 220, wrap: 0, emi: [0.034, 0.0014, 0.0014] }); // faint red self-glow: keeps the pool reading as blood after grading
 const ext = (d2, z, zc, h, r = 0) => extrude(d2 + r, z - zc, h - r) - r;
 
-// candles: list of [x, y, z0, h, r]
+// candles: list of [x, y, z0, h, r]. LIVE=1 (a game bake): their flames are left out, a bare wick in each one's place, and
+// where they burn is kept in b.flames ([x, y, z] of the wick's top, then the flame's size: src/dark.ts Flame), for the game to draw them moving.
+export const LIVE = !!process.env.LIVE;
 export function addCandles(b, list, M_WAX = 50, M_FL = 51) {
   for (const [x, y, z0, h, r] of list) {
     b.rc([x, y, z0], [x, y, z0 + h], r, r * 0.9, M_WAX, 0);
     b.el([x, y, z0 + 0.4], [r * 1.9, r * 1.9, 0.7], M_WAX, 0.6);
+    if (LIVE) { b.rc([x, y, z0 + h], [x, y, z0 + h + 1.2], 0.3, 0.2, 52, 0); (b.flames ??= []).push([x, y, z0 + h + 0.6, 0]); } else
     b.el([x, y, z0 + h + 1.6], [0.75, 0.75, 1.7], M_FL, 0);
   }
 }
-const candleMat = (m) => m === 50 ? { alb: C.wax, sss: 0.8, wrap: 0.5, spec: 0.2, gloss: 30 } : m === 51 ? flame : null;
-export function candles(list) { const b = builder(); addCandles(b, list); return { sdf: partsSdf(b.parts), mat: m => candleMat(m), bounds: boundsOf(b.parts, 2), step: 0.6, noShadow: true }; }
+const candleMat = (m) => m === 50 ? { alb: C.wax, sss: 0.8, wrap: 0.5, spec: 0.2, gloss: 30 } : m === 51 ? flame : m === 52 ? { alb: L('#0c0a08') } : null;
+export function candles(list) { const b = builder(); addCandles(b, list); return { sdf: partsSdf(b.parts), mat: m => candleMat(m), bounds: boundsOf(b.parts, 2), step: 0.6, noShadow: true, flames: b.flames }; }
 
 // ---------- the hero's coffin on a stepped dais, full of ash ----------
 const CV = [[-56, -12], [-32, -19], [56, -10], [56, 10], [-32, 19], [-56, 12]];
@@ -158,7 +161,7 @@ export function stall() {
     }
     return candleMat(m) || { alb: [1, 0, 1] };
   };
-  return { sdf, mat, bounds: boundsOf(parts, 2), step: 0.6, lamp: [46, -10, 80] };
+  return { sdf, mat, bounds: boundsOf(parts, 2), step: 0.6, lamp: [46, -10, 80], flames: b.flames };
 }
 export function shelves(w = 170) { // two planks against the wall with jars, bottles, a skull
   const b = builder(); const { parts, bx, rc, el } = b; const R = mulberry32(17);
@@ -301,5 +304,5 @@ export function candelabra() {
   for (const s of [-1, 1]) { rc([0, 0, 58], [s * 9, 0, 61], 0.6, 0.6, 1, 0); rc([s * 9, 0, 61], [s * 9, 0, 64], 0.6, 1.4, 1, 0); }
   addCandles(b, [[0, 0, 64, 7, 1.1], [-9, 0, 64, 4, 1.0], [9, 0, 64, 9, 1.0]]);
   const sdf = partsSdf(parts);
-  return { sdf, mat: (m, x, y, z) => m === 1 ? { alb: mix(C.gilt, C.giltD, vn3(x, y, z, 3)), spec: 0.6, gloss: 40 } : candleMat(m), bounds: boundsOf(parts, 2), step: 0.6, noShadow: true };
+  return { sdf, mat: (m, x, y, z) => m === 1 ? { alb: mix(C.gilt, C.giltD, vn3(x, y, z, 3)), spec: 0.6, gloss: 40 } : candleMat(m), bounds: boundsOf(parts, 2), step: 0.6, noShadow: true, flames: b.flames };
 }

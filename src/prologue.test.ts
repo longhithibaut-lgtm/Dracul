@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { after, BEATS, CRYPT, leaves, LINES, place, reform, type Beat, type Event } from './prologue.data.ts';
+import { after, BEATS, CRYPT, leaves, LINES, place, reform, REFUGE, type Beat, type Event } from './prologue.data.ts';
 import * as Crypt from './crypt.data.ts';
+import { FLAMES } from './refuge.data.ts';
 import * as Dawn from './crypt-dawn.data.ts';
 import { runMask } from './logic.ts';
 
@@ -39,6 +40,13 @@ describe('prologue', () => {
     for (const p of [CRYPT.rise, ...CRYPT.way, CRYPT.hide, CRYPT.ghoul, CRYPT.slit, CRYPT.beyond, CRYPT.stairs]) expect(inBox(p), `${p.x},${p.y}`).toBe(false);
     expect(inBox(CRYPT.lie)).toBe(true); // he lies in his sarcophagus
     expect(CRYPT.ray[1] - CRYPT.ray[0]).toBeLessThan(43 - 8); // the mist: 330 px/s for 130 ms
+  });
+
+  it('lights each chief\'s two candles as he stands by the coffin, and no one else\'s; his own coffin\'s last', () => {
+    const near = (x: number, y: number, r: number) => FLAMES.filter(([fx, fy]) => Math.hypot(fx - x, (fy - y) * 1.3) < r * 0.8); // as dark.ts light() asks
+    for (const p of REFUGE.coffins) expect(near(p.x, p.y + REFUGE.lid.dy, REFUGE.lid.r), `${p.x},${p.y}`).toHaveLength(2);
+    expect(near(REFUGE.bier.x, REFUGE.bier.y, REFUGE.bier.r).length).toBeGreaterThan(9);
+    for (const p of REFUGE.coffins) for (const f of near(REFUGE.bier.x, REFUGE.bier.y, REFUGE.bier.r)) expect(near(p.x, p.y + REFUGE.lid.dy, REFUGE.lid.r)).not.toContain(f);
   });
 
   it('burns the way out from wall to wall, within the ray', () => {

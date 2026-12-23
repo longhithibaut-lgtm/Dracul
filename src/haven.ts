@@ -21,8 +21,8 @@ export type Flame = { kind: 'brazier' | 'sconce' | 'candle' | 'stub'; x: number;
 const brazier = (x: number, y: number, floor: number): Flame => ({ kind: 'brazier', x, y, floor });
 const at = (kind: Flame['kind'], ...ps: [number, number][]) => ps.map(([x, y]): Flame => ({ kind, x, y, floor: y }));
 export const LIGHTS: Flame[][] = [ // a step each, all its flames at once
-  [brazier(1075, 560, 575)], [brazier(605, 560, 575)], ...at('sconce', [660, 463], [1020, 463]).map((f) => [f]),
-  [brazier(1075, 754, 769)], [brazier(585, 736, 750)], [at('sconce', [1130, 463])[0]],
+  [brazier(1075, 560, 575)], [brazier(605, 560, 575)], ...at('sconce', [660, 468], [1020, 468]).map((f) => [f]),
+  [brazier(1075, 754, 769)], [brazier(585, 736, 750)], [at('sconce', [1130, 468])[0]],
   ...at('candle', [665, 216], [945, 216], [735, 216], [1035, 216], [665, 181], [965, 181], [714, 181], [1015, 181]).map((f) => [f]),
   at('stub', [812, 656], [816, 662], [822, 666]), at('stub', [868, 656], [864, 662], [858, 666]),
 ];

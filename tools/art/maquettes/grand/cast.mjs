@@ -307,14 +307,14 @@ export function pillar(w = 46, d = 26, h = 260) {
   return { sdf, mat, bounds: [-w / 2 - 4, -d / 2 - 4, 0, w / 2 + 4, d / 2 + 4, h], step: 0.8 };
 }
 
-export function sconce(flameH = 1) { // iron bracket + dying torch head
-  const parts = [];
+export function sconce(flameH = 1) { // iron bracket + dying torch head (LIVE=1: its flame left to the game, hub/props.mjs)
+  const parts = [], live = process.env.LIVE;
   parts.push({ f: (x, y, z) => sdRC(x, y, z, [0, -2, 0], [0, 7, 6], 0.9, 0.9), m: 1, k: 0 });
   parts.push({ f: (x, y, z) => sdRC(x, y, z, [0, 7, 3], [0, 9, 14], 1.4, 1.9), m: 2, k: 0.5 });
-  parts.push({ f: (x, y, z) => sdEll(x, y, z, 0, 9.2, 16.5, 2.2, 2.2, 2.6 * flameH), m: 3, k: 0 });
+  if (!live) parts.push({ f: (x, y, z) => sdEll(x, y, z, 0, 9.2, 16.5, 2.2, 2.2, 2.6 * flameH), m: 3, k: 0 });
   const sdf = partsSdf(parts);
   const mat = (m, x, y, z) => m === 1 ? ironMat(x, y, z) : m === 2 ? { alb: L('#1a120c') } : { alb: [0, 0, 0], emi: [2.4, 0.9, 0.2].map(v => v * (0.6 + 0.4 * clamp((19 - z) / 4))), noAO: true, noShadow: true };
-  return { sdf, mat, bounds: [-4, -4, -2, 4, 13, 21], step: 0.7, noShadow: true };
+  return { sdf, mat, bounds: [-4, -4, -2, 4, 13, 21], step: 0.7, noShadow: true, flames: live && flameH > 0.1 ? [[0, 9.2, 14.5, 1]] : undefined };
 }
 
 export function portcullis(w = 150, h = 150) {

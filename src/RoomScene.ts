@@ -290,13 +290,14 @@ export class RoomScene extends Phaser.Scene {
 
   preload() {
     Hero.preload(this);
+    Lantern.preload(this);
     Hud.preload(this);
     Room.preload(this, this.layout, this.zoneDoor() ?? { x: 0, y: 0 });
     Foes.preload(this); // the training room calls them into any room
     Rats.preload(this);
     if (this.beat && this.layout === 'hall') Prologue.preload(this);
     Pnj.preload(this);
-    if (this.layout === 'refuge') { Ronge.preload(this); Satchel.preloadChest(this); Carte.preload(this, 'necropolis'); Carte.preload(this, 'catacombs'); } // its map table
+    if (this.layout === 'refuge') { Ronge.preload(this); Carte.preload(this, 'necropolis'); Carte.preload(this, 'catacombs'); } // its map table
     if (this.layout === 'refuge' || this.layout === 'catacombs') Vesna.preload(this);
     if (this.layout === 'catacombs' || this.training) { Matrice.preload(this); Nourrice.preload(this); } // the training room calls l'Araignée in too
     Carte.preload(this, this.layout);
@@ -335,16 +336,17 @@ export class RoomScene extends Phaser.Scene {
     // The Order's lights: each priest's monstrance (brightening as he prays), each inquisiteur's censer (fanned as it
     // whirls), each bourreau's reliquary, each purificateur's pilot while it flares and burns, each sonneur's bell while
     // its rim glows and rings, then its lanterns. Their bodies' tells, in the dark rooms.
-    const lights = () => [...(this.enemies.getChildren() as Sprite[]).filter((e) => e.body?.enable && (['priest', 'inquisitor', 'bourreau', 'nourrice', 'matrice'].includes(e.getData('kind')) || ['ignite', 'fire', 'raise', 'toll'].includes(e.getData('state'))))
+    const near = <P extends { x: number; y: number }>(l: P[]) => l.sort((a, b) => Phaser.Math.Distance.BetweenPoints(a, this.hero) - Phaser.Math.Distance.BetweenPoints(b, this.hero)); // dark.ts shows the nearest four
+    const pools = () => near([...Lantern.pools(this)]);
+    const lights = () => near([...(this.enemies.getChildren() as Sprite[]).filter((e) => e.body?.enable && (['priest', 'inquisitor', 'bourreau', 'nourrice', 'matrice'].includes(e.getData('kind')) || ['ignite', 'fire', 'raise', 'toll'].includes(e.getData('state'))))
       .map((e) => ({ ...(e.getData('kind') === 'nourrice' ? Nourrice.lamp(e) : e.getData('kind') === 'matrice' ? Matrice.lamp(e) : Foes.lamp(e)), lit: true, I: this.glow(e) })),
     ...(this.enemies.getChildren() as Sprite[]).flatMap((e) => !e.body?.enable ? [] : e.getData('kind') === 'tireur' ? Tireur.lights(e, this.time.now) : e.getData('kind') === 'miroitier' ? Miroitier.lights(e, this.time.now) : []), // a Tireur's ember, a Miroitier's lantern, glare and beam
-    ...this.lanterns, ...(this.haven?.lights() ?? []),
-      ...this.bearers.map((b) => ({ x: b.x, y: b.y, h: 14, lit: true, I: T.haunts.lightI }))] // a patrol's carried lantern
-      .sort((a, b) => Phaser.Math.Distance.BetweenPoints(a, this.hero) - Phaser.Math.Distance.BetweenPoints(b, this.hero)); // dark.ts shows the nearest four
-    if (this.beat && this.layout === 'refuge') this.room.look = { ...this.room.look, torch: PROLOGUE_REFUGE.torch }; // the prologue's: its candles dead
+    ...this.lanterns, ...(this.haven?.lights() ?? []), ...(this.prologue?.lights() ?? []),
+      ...this.bearers.map((b) => ({ x: b.x, y: b.y, h: 14, lit: true, I: T.haunts.lightI }))]); // a patrol's carried lantern
+    if (this.beat && this.layout === 'refuge') this.room.look = { ...this.room.look, out: { k: 1, cold: [...PROLOGUE_REFUGE.cold.hall], relit: [] } }; // the prologue's: its candles dead, till it lights them
     if (this.beat && this.layout === 'hall') Prologue.dawn(this, this.room); // and the Dawn in the crypt
-    if (this.room.zone) Dark.light(this, this.hero, this.enemies, lights, [ZONES[this.room.zone.id].SW, ZONES[this.room.zone.id].SH], this.room.look, this.room.zone.chunks.quads);
-    else Dark.light(this, this.hero, this.enemies, lights, [this.room.width, this.room.height], this.room.look);
+    if (this.room.zone) Dark.light(this, this.hero, this.enemies, lights, pools, [ZONES[this.room.zone.id].SW, ZONES[this.room.zone.id].SH], this.room.look, this.room.zone.chunks.quads);
+    else Dark.light(this, this.hero, this.enemies, lights, pools, [this.room.width, this.room.height], this.room.look);
     this.propBoxes = this.room.obstacles.getChildren().map((o) => o.body as Phaser.Physics.Arcade.StaticBody);
     this.physics.add.overlap(this.shards, this.enemies, (b, e) => this.shardHit(b as Phaser.GameObjects.Zone, e as Sprite));
     this.ctx = {
@@ -496,7 +498,6 @@ export class RoomScene extends Phaser.Scene {
     const B = Refuge.BASIN, S = this.room.exits[0], R = Refuge.RONGE, C = Refuge.CHEST;
     this.labels.push({ at: B, l: Loot.label(this, B.x - 12, B.y - 2, 'Bassin de sang') }, { at: { x: S.x, y: Refuge.STAIRS }, l: Loot.label(this, S.x, Refuge.STAIRS - 20, WORLD.necropolis.name) });
     this.ronge = Ronge.create(this, R.x, R.y);
-    Satchel.chest(this, C.x, C.y);
     this.labels.push({ at: C, l: Loot.label(this, C.x, C.y - 24, 'Le coffre (F)') }, { at: Refuge.LUTRIN, l: Loot.label(this, Refuge.LUTRIN.x, Refuge.LUTRIN.y - 30, 'Le journal (F)') });
     if (this.exp) {
       Save.log({ end: 'retour', deepest: this.exp.deepest, blood: this.carried, life: this.health, s: Math.round((Date.now() - this.exp.startedAt) / 1000), loosed: this.exp.loosed, met: this.exp.met, boss: this.exp.boss });
@@ -525,15 +526,12 @@ export class RoomScene extends Phaser.Scene {
   }
 
   /** The prologue plays here from `beat` (prologue.ts): its foes its own, their blood carried (an expedition of its own,
-   *  never logged nor banked, no battue), no words over the ways out; at the refuge, le Rongé and the chest. */
+   *  never logged nor banked, no battue), no words over the ways out; at the refuge, le Rongé. */
   private playPrologue(beat: Beat) {
     this.exp ??= expedition(1);
-    if (this.layout === 'refuge') {
-      this.ronge = Ronge.create(this, Refuge.RONGE.x, Refuge.RONGE.y);
-      Satchel.chest(this, Refuge.CHEST.x, Refuge.CHEST.y);
-    }
+    if (this.layout === 'refuge') this.ronge = Ronge.create(this, Refuge.RONGE.x, Refuge.RONGE.y);
     this.prologue = Prologue.play({
-      scene: this, hero: this.hero, hud: this.hud, layout: this.layout, bounds: this.room.bounds, cut: (on) => (this.cut = on),
+      scene: this, hero: this.hero, hud: this.hud, layout: this.layout, look: this.room.look, bounds: this.room.bounds, cut: (on) => (this.cut = on),
       place: (p, kind) => this.place(p, kind), lantern: (p) => void this.lanterns.push(Lantern.create(this, this.room.obstacles, p.x, p.y, 0)),
       dashing: () => this.time.now < this.dashUntil, hurt: (a, from) => this.damageHero(a, from), steps: (p) => this.stepsTo(p), cellOf: (p) => this.cellOf(p),
     }, beat);
@@ -784,6 +782,7 @@ export class RoomScene extends Phaser.Scene {
     this.prologue?.update(time, delta);
     this.hud.bare(this.cut || !!this.prologue?.calm);
     if (this.ronge) this.ronge.show(this.prologue?.ronge ?? (Shop.beast(Save.data) ? 'beast' : Phaser.Math.Distance.BetweenPoints(this.hero.body!.center, Refuge.RONGE) < T.ronge.notice ? 'look' : this.haven?.lap(time) ? 'lap' : 'idle'), time, this.hero.x);
+    if (this.prologue) this.ronge?.shade(this.prologue.shade);
     this.vesna?.show(this.stall || Phaser.Math.Distance.BetweenPoints(this.hero.body!.center, this.vesna.s) < T.ronge.notice || this.haven?.counting(time) ? 'count' : 'idle', time);
     this.pnj?.step(time, delta);
     if (this.cut) { // a scene plays: he stands, the world waits, the zone streams round the camera
@@ -969,20 +968,18 @@ export class RoomScene extends Phaser.Scene {
     }
     this.inLight = lamp || this.bearers.some((b) => ellipseDist(b, c, H.light, H.light * T.lantern.squash) <= 1) || (this.room.light?.(c.x, c.y) ?? Infinity) >= T.sight.lit;
     if (zone && !this.training) Carte.see(zone.id, c.x, c.y, this.inLight); // the map's fog
-    let dawn = false;
+    let burn: Room.Room['burn'] = T.dawn;
     const beam = (this.enemies.getChildren() as Sprite[]).some((e) => e.body?.enable && e.getData('burning')); // in a Miroitier's beam (miroitier.ts)
     if (lamp || beam || this.room.holy(c.x, c.y)) {
       if (this.swarmFx) this.unswarm();
-      const L = beam ? T.miroitier.burn : lamp ? T.lantern : this.room.burn, grace = L.graceMs + this.gear.grace, before = burnsAfter(this.litMs, grace, L.burnEveryMs);
+      const L = (burn = beam ? T.miroitier.burn : lamp ? T.lantern : this.room.burn), grace = L.graceMs + this.gear.grace, before = burnsAfter(this.litMs, grace, L.burnEveryMs);
       this.litMs += delta * (this.has('noires') ? T.pacts.noires.burn : 1) * Math.max(0, 1 + this.gear.burn);
-      dawn = L === T.dawn;
-      if (!dawn) Lantern.sizzle(this, this.hero);
       if (burnsAfter(this.litMs, grace, L.burnEveryMs) > before && this.damageHero(L.damage)) {
-        Lantern.sizzle(this, this.hero, true);
+        Lantern.sizzle(this, this.hero);
         Sfx.play(this, 'burn');
       }
     } else this.litMs = 0;
-    Lantern.exposure(this, this.hero, dawn ? this.litMs : 0, T.dawn.graceMs + this.gear.grace, T.dawn.burnEveryMs);
+    Lantern.exposure(this, this.hero, this.litMs, burn.graceMs + this.gear.grace, burn.burnEveryMs);
 
     const held: Sprite[] = []; // bound by the glyph this frame
     // The inquisiteurs standing (not on their knees) command the Order's men round them.
