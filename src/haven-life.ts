@@ -24,7 +24,7 @@ import { candles, type Flame } from './dark.ts';
 
 type Scene = Phaser.Scene;
 type P = { x: number; y: number };
-type Spot = { x: number; y: number; lit: boolean; h?: number; I?: number };
+type Spot = { x: number; y: number; lit: boolean; h: number; I: number };
 const DECAL = -999; // over the bake's albedo, under its sprites and everything standing
 const BOWL = 641.5; // over the basin's sprites (its rows 623 to 641), under le Rongé (645) on its rim
 const FLAME = 7982, UNLIT = 9000; // drawn unlit (dark.ts DEPTH 7980 and up)

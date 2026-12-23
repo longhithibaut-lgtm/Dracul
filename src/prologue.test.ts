@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { after, BEATS, CRYPT, leaves, LINES, place, reform, REFUGE, type Beat, type Event } from './prologue.data.ts';
 import * as Crypt from './crypt.data.ts';
 import { FLAMES } from './refuge.data.ts';
+import * as Dawn from './crypt-dawn.data.ts';
+import { runMask } from './logic.ts';
 
 // The prologue's script (prologue.data.ts): its beats follow one another only on the event each waits for, start to end,
 // in the right places; a death sends him back to the crypt's sarcophagus; the ways out open when they should.
@@ -45,6 +47,16 @@ describe('prologue', () => {
     for (const p of REFUGE.coffins) expect(near(p.x, p.y + REFUGE.lid.dy, REFUGE.lid.r), `${p.x},${p.y}`).toHaveLength(2);
     expect(near(REFUGE.bier.x, REFUGE.bier.y, REFUGE.bier.r).length).toBeGreaterThan(9);
     for (const p of REFUGE.coffins) for (const f of near(REFUGE.bier.x, REFUGE.bier.y, REFUGE.bier.r)) expect(near(p.x, p.y + REFUGE.lid.dy, REFUGE.lid.r)).not.toContain(f);
+  });
+
+  it('burns the way out from wall to wall, within the ray', () => {
+    const sky = runMask(Dawn.HOLY, Dawn.W, Dawn.H), [x0, , w] = Crypt.BOUNDS;
+    for (let x = x0; x < x0 + w; x++) {
+      const rows = [...Array(Dawn.H).keys()].filter((y) => sky[y * Dawn.W + x]);
+      expect(rows.length, `column ${x}`).toBeGreaterThan(5);
+      expect(rows[0]).toBeGreaterThanOrEqual(CRYPT.ray[0]);
+      expect(rows[rows.length - 1]).toBeLessThan(CRYPT.ray[1]);
+    }
   });
 
   it('keeps its lines short', () => {

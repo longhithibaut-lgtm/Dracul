@@ -7,7 +7,12 @@ import * as Sfx from './sfx.ts';
 import * as Enemy from './enemy.ts';
 import * as Hero from './hero.ts';
 import * as Lantern from './lantern.ts';
-import { ZOOM, prelit, type Look } from './dark.ts';
+import { ZOOM, lightMap, prelit, type Look } from './dark.ts';
+import { runMask } from './logic.ts';
+import type { Room } from './room.ts';
+import * as Dawn from './crypt-dawn.data.ts';
+import dawnLight from './crypt-dawn-light.webp';
+import dawnStones from './crypt-dawn-stones.webp';
 import type { Hud } from './hud.ts';
 import type { Pose } from './ronge.ts';
 import { ZONES } from './world.ts';
@@ -51,6 +56,21 @@ function finish(scene: Phaser.Scene) {
   scene.scene.restart({} satisfies Run);
 }
 
+/** The crypt `room` with the Dawn fallen in through its vault (tools/art/crypt-dawn.gen.mjs): its baked light, the lower
+ *  rows changed, the stones that fell with it, the two braziers beside it out. The crypt's own images are left as they are. */
+export function dawn(scene: Phaser.Scene, room: Room) {
+  const key = 'crypt-dawn', { width: w, height: h } = room, img = (k: string) => scene.textures.get(k).getSourceImage() as HTMLImageElement, y = 2 * Dawn.Y0, H = 2 * h - y;
+  if (!scene.textures.exists(key)) {
+    const t = scene.textures.createCanvas(key, 2 * w, 6 * h)!;
+    t.context.drawImage(img('crypt-light'), 0, 0);
+    for (const b of [0, 1]) t.context.drawImage(img(`${key}-light`), 0, b * H, 2 * w, H, 0, b * 2 * h + y, 2 * w, H);
+    t.refresh();
+  }
+  scene.add.image(0, Dawn.Y0, `${key}-stones`).setOrigin(0).setScale(0.5).setDepth(-998);
+  room.look = { ...room.look, light: key, torches: room.look.torches.filter(([x, fy]) => !(fy > Dawn.Y0 && x > 104 && x < 376)), dust: 0.9 };
+  room.light = lightMap(img(key), w, h, 2);
+}
+
 /** Nothing threatens him yet: the HUD waits for the ghoul. */
 const CALM: readonly Beat[] = ['noir', 'pieu', 'rat'];
 
@@ -66,7 +86,7 @@ function curtain(scene: Phaser.Scene, alpha: number) {
 
 /** What only the prologue's crypt needs loaded. */
 export function preload(scene: Phaser.Scene) {
-  if (!scene.textures.exists('crypt-seals')) scene.load.image('crypt-seals', sealsSheet);
+  for (const [k, u] of [['crypt-seals', sealsSheet], ['crypt-dawn-light', dawnLight], ['crypt-dawn-stones', dawnStones]]) if (!scene.textures.exists(k)) scene.load.image(k, u);
 }
 
 // The Order's chalk hand, seven rows a letter, a room texel a dot.
@@ -101,7 +121,7 @@ export function play(c: Ctx, beat: Beat) {
   const { scene, hero, hud } = c, said = new Set<string>(), timers: Phaser.Time.TimerEvent[] = [];
   const S = {
     beat, posed: false, ronge: 'beast' as Pose | undefined, shade: 1, // posed: the hero drawn here (lying, rising), not by Hero.show; ronge: his pose (none: as ever); shade: how much of him shows in the dark
-    lights: [] as { x: number; y: number; lit: boolean; h: number; I: number }[], // the ray's, the coffins' candles', for dark.ts
+    lights: [] as { x: number; y: number; lit: boolean; h: number; I: number }[], // the coffins' candles', for dark.ts
   };
   const at = (ms: number, fn: () => void) => timers.push(scene.time.delayedCall(ms, fn));
   const move = (e: Event) => (S.beat = after(S.beat, e));
@@ -180,29 +200,27 @@ export function play(c: Ctx, beat: Beat) {
       if (!seals.has(String(n))) seals.add(String(n), 0, sx, 0, w, h);
       scene.add.image(x / 2, y / 2, 'crypt-seals', String(n)).setOrigin(0).setScale(0.5).setDepth(depth);
     });
-    // The Dawn through a crack in the vault: a sheet of gold across the floor (unlit, over the world), its motes.
-    const [y0, y1] = CRYPT.ray, b = c.bounds, ray = scene.add.graphics().setDepth(7981).setBlendMode(Phaser.BlendModes.ADD);
-    S.lights = [b.left + b.width * 0.25, b.left + b.width * 0.75].map((x) => ({ x, y: (y0 + y1) / 2, lit: true, h: 30, I: 2.6 }));
-    update.push((time) => {
-      ray.clear();
-      const flick = 0.9 + 0.1 * Math.sin(time / 230);
-      for (let k = 0; k < 6; k++) ray.fillStyle(0xe8b860, (0.05 + k * 0.012) * flick).fillRect(b.left, y0 + k * 2, b.width, y1 - y0 - k * 4);
-      for (let k = 0; k < 10; k++) ray.fillStyle(0xd8a040, 0.022 * (10 - k) * flick).fillRect(b.left, y0 - 8 * (k + 1), b.width, 8); // the shaft, fading up
-      if (Math.random() < 0.3) Rats.motes(scene, Phaser.Math.Between(b.left, b.right), Phaser.Math.Between(y0, y1), 1, [0xffd890, 0xe8a040], 7982, 2, 18);
-    });
-    // In it on foot, he burns and is thrown back the way he came; in his mist he goes through (ending it inside, on).
+    // In the Dawn on foot (the floor its light falls on, dawn()), he burns and is thrown back the way he came; in his mist
+    // he goes through (ending it inside, on).
+    const [y0, y1] = CRYPT.ray, sky = runMask(Dawn.HOLY, Dawn.W, Dawn.H);
+    const burns = (x: number, y: number) => sky[Math.floor(y) * Dawn.W + Math.floor(x)] === 1;
     let side = feet().y < y0 ? -1 : 1, misted = false, burntAt = -1e9;
     update.push((time) => {
-      const f = feet(), inside = f.y > y0 - 2 && f.y < y1 + 2;
-      if (!inside) return void ([side, misted] = [f.y < y0 ? -1 : 1, false]);
+      const f = feet();
+      if (!burns(f.x, f.y - 2) && !burns(f.x, f.y + 2)) { if (f.y < y0 || f.y > y1) [side, misted] = [f.y < y0 ? -1 : 1, false]; return; } // (in the pillar's shade: still where he came from)
       if (c.dashing()) return void (misted = true);
-      const to = misted ? -side : side, edge = to < 0 ? y0 - 6 : y1 + 8;
-      hero.body!.reset(f.x, edge - (hero.body!.center.y - hero.y)); // back out (or on, out of his mist)
+      const to = misted ? -side : side;
+      let edge = to < 0 ? y0 : y1;
+      while (!burns(f.x, edge)) edge -= to; // the light's edge there, on that side
+      const b = hero.body as Phaser.Physics.Arcade.Body; // back out (or on, out of his mist); not body.reset(): it puts his feet a body off for a frame, across the light or into the wall
+      hero.setPosition(hero.x, hero.y + edge + to * (to < 0 ? 6 : 8) - f.y);
+      b.stop().updateFromGameObject();
+      b.prevFrame.copy(b.prev.copy(b.position));
       if (misted) return void ([side, misted] = [to, false]);
       if (time - burntAt > 600) {
         burntAt = time;
         c.hurt(5, { x: f.x, y: to < 0 ? y1 + 20 : y0 - 20 });
-        Lantern.sizzle(scene, hero, true);
+        Lantern.sizzle(scene, hero);
         Sfx.play(scene, 'burn');
         once('light', () => hud.title(LINES.light, { ms: readMs(LINES.light) }));
       }

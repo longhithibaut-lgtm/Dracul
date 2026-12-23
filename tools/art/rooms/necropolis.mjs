@@ -542,6 +542,14 @@ function facade(f) {
     if (f.kind === 'vault') return Hh + 46 * clamp(1 - Math.max(u / half, Math.abs(y - yc) / hd)); // le caveau: a stone pyramid
     return Hh - 8 * vn(x / 9, 0, 3);
   };
+  // The slates' coordinates on that roof: along the eave (seen end-on down a side slope: as long there on screen as on
+  // the front; its two sides not each other's mirror), and up the slope from it, by the slope's own length.
+  const tiles = (x, y) => {
+    const e = x - (X0 + X1) / 2, u = Math.abs(e), v = Math.abs(y - yc), up = (run, rise, d) => (run - d) * Math.hypot(1, rise / run), side = y * SN + (e > 0 ? 990 : 0);
+    if (f.kind === 'crypt') return [x, up(hd, 44, v)];
+    if (f.kind === 'vault') return u / half > v / hd ? [side, up(half, 46, u)] : [x, up(hd, 46, v)];
+    return [side, up(half, f.kind === 'church' ? 70 : 80, u)];
+  };
   const door = (x, y, z) => { const u = x - cx; return Math.min(hw - Math.abs(u), z - (y < YF - 4 ? -(YF - y) * 0.6 : 0), archTop(u, hw, dz0, dr) - z, y - YR); };
   return {
     sdf: (x, y, z) => {
@@ -558,7 +566,7 @@ function facade(f) {
       }
       if (nz > 0.25 && z > Hh - 2 && ny < 0.9) { // the roof: stone slates, mossy (the wall of bones: its ragged top)
         if (f.kind === 'bones') return heapMat(x, y); // heaped skulls, as the walls' crest
-        const s = slate(x, y * 0.6 + z, f.x0);
+        const s = slate(...tiles(x, y), f.x0);
         return { alb: mul(s, 0.9 * (z < Hh + 6 ? 0.55 + 0.45 * clamp((z - Hh) / 6) : 1)), spec: 0.04 }; // its eave in shade
       }
       if (f.kind === 'bones' && z > Hh - 12) return heapMat(x, y); // its ragged top's steep bits
