@@ -293,6 +293,8 @@ export class RoomScene extends Phaser.Scene {
     Hud.preload(this);
     Room.preload(this, this.layout, this.zoneDoor() ?? { x: 0, y: 0 });
     Foes.preload(this); // the training room calls them into any room
+    Rats.preload(this);
+    if (this.beat && this.layout === 'hall') Prologue.preload(this);
     Pnj.preload(this);
     if (this.layout === 'refuge') { Ronge.preload(this); Satchel.preloadChest(this); Carte.preload(this, 'necropolis'); Carte.preload(this, 'catacombs'); } // its map table
     if (this.layout === 'refuge' || this.layout === 'catacombs') Vesna.preload(this);

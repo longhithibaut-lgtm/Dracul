@@ -180,9 +180,9 @@ export function create(scene: Scene, api: Api) {
     for (const r of rats) {
       if (!r.to && Phaser.Math.Distance.BetweenPoints(h, r.s) < R.flee) aim(r, h);
       else if (!r.to && now >= r.until) aim(r);
-      if (!r.to) continue;
+      if (!r.to) { Rats.wait(r.s, now); continue; }
       const dx = r.to.x - r.s.x, dy = r.to.y - r.s.y, d = Math.hypot(dx, dy), v = (R.ratSpeed * dt) / 1000;
-      if (d <= v) { r.s.setPosition(r.to.x, r.to.y).setFrame('0'); r.to = undefined; r.until = now + Phaser.Math.Between(900, 4500); continue; }
+      if (d <= v) { r.s.setPosition(r.to.x, r.to.y); r.to = undefined; r.until = now + Phaser.Math.Between(900, 4500); continue; }
       r.s.setPosition(r.s.x + (dx / d) * v, r.s.y + (dy / d) * v);
       Rats.scurry(r.s, Math.atan2(dy, dx), now);
     }

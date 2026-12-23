@@ -189,7 +189,7 @@ check((await run(() => JSON.parse(localStorage.getItem('dracul.save')).banked)) 
 // ---- 8. Les quatre cercueils ----
 const R = await run(() => import('/src/prologue.data.ts').then((m) => m.REFUGE));
 for (const i of [1, 3, 2, 0]) { const p = R.coffins[i]; await walk(p.x, p.y, 10, 15000); await play(500); if (i === 1 || i === 0) await shot(`cercueil-${i}`); } // the Rat's last: its sign in view
-if (await until(`window.S().children.list.some((o) => o.texture?.key === 'rat' && o.getData('high'))`, 15000)) await shot('rat-signe'); // up on the Rat's coffin
+if (await until(`window.S().children.list.some((o) => o.texture?.key === 'rat' && o.getData('high'))`, 15000)) { await play(500); check(await run(() => window.S().children.list.some((o) => o.texture?.key === 'rat' && /-sit/.test(o.frame.name))), 'the rat sat up on the Rat\'s coffin'); await shot('rat-signe'); }
 check(await until(`window.S().prologue.beat === 'cercueil'`, 15000), 'the four coffins, the nobles, the rat gone');
 await shot('rat-parti');
 await walk(R.mine.x, R.mine.y, 6, 10000);
