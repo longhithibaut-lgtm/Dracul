@@ -1,31 +1,22 @@
 import Phaser from 'phaser';
+import { prelit } from './dark.ts';
 import { blot } from './enemy.ts';
+import { shade, viewOf } from './foes.ts';
+import { FLOOR } from './foes.data.ts';
+import { FW, FH, SOLE, RUN, VIEWS, FRAMES } from './rat.data.ts';
+import sheet from './rat.png';
 
 // How the Rat house shows: the rats of every gift, the hero turned into la Nuée, and la Peste (on enemies, on shards,
 // leaping with Contagion). Gameplay decides what happens; this file only draws it.
 
 type Scene = Phaser.Scene;
 type Sprite = Phaser.Physics.Arcade.Sprite;
-type Put = (x: number, y: number, c: number, a?: number) => void;
 
 // Vesna's silver greys over the vampires' blood and night (docs/art.md); plague green-greys.
-const SILVER = 0xd4cdd2, GREY = 0x948a91, DARK = 0x574e57, MAUVE = 0x8a6f8f;
-const VOID = 0x0b0710, DUSK = 0x2e1838;
+const SILVER = 0xd4cdd2, GREY = 0x948a91, DARK = 0x574e57;
+const VOID = 0x0b0710;
 const BLOOD = [0x5c0a1c, 0xa3122f, 0xe0284a];
 const PLAGUE = [0xc2cc8f, 0x86935e, 0x4f5a3a];
-
-/** A canvas texture painted once, pixel by pixel, with `frames` [name, x, y, w, h] cut from it. */
-function bake(scene: Scene, key: string, w: number, h: number, paint: (put: Put) => void, frames: [string, number, number, number, number][] = []) {
-  if (scene.textures.exists(key)) return key;
-  const t = scene.textures.createCanvas(key, w, h)!;
-  paint((x, y, c, a = 1) => {
-    t.context.fillStyle = `rgba(${c >> 16},${(c >> 8) & 255},${c & 255},${a})`;
-    t.context.fillRect(x, y, 1, 1);
-  });
-  for (const [name, x, y, fw, fh] of frames) t.add(name, 0, x, y, fw, fh);
-  t.refresh();
-  return key;
-}
 
 /** Calls draw(seconds) every frame until the returned function is called (or the scene shuts down), which also
  *  destroys `objs`. */
@@ -51,40 +42,64 @@ export function motes(scene: Scene, x: number, y: number, n: number, colors: rea
   }
 }
 
-// ---------- Nuée: the rats ----------
+// ---------- the rats ----------
 
-// Two strides, facing right, outlined so they read on the moonlit floor too: o outline, L grey back, g dark belly,
-// k feet, e eye, n mauve (nose, tail), x ground shadow.
-const RAT = [[
-  '......oo....',
-  '...oooLLo...',
-  '..oLLLLLLoo.',
-  'nnoLLLLLLLeo',
-  '..ogggggggon',
-  '...ok.o.ko..',
-  '..xxxxxxxx..',
-], [
-  '......oo....',
-  '...oooLLo...',
-  '..oLLLLLLoo.',
-  '.noLLLLLLLeo',
-  'n.ogggggggon',
-  '...ko..ok...',
-  '..xxxxxxxx..',
-]];
-
-/** A rat of the swarm at floor point (x, y). */
-export function rat(scene: Scene, x: number, y: number) {
-  const key = bake(scene, 'rat', 24, 7, (put) => RAT.forEach((rows, f) => rows.forEach((r, j) => [...r].forEach((k, i) => {
-    if (k === 'x') put(f * 12 + i, j, VOID, 0.45);
-    else if (k !== '.') put(f * 12 + i, j, { o: VOID, L: GREY, g: DARK, k: DUSK, e: BLOOD[2], n: MAUVE }[k]!);
-  }))), [['0', 0, 0, 12, 7], ['1', 12, 0, 12, 7]]);
-  return scene.add.sprite(x, y, key, '0').setOrigin(0.5, 6 / 7);
+export function preload(scene: Scene) {
+  if (!scene.textures.exists('rat')) scene.load.image('rat', sheet);
 }
 
-/** The rat runs along `angle`: legs pattering, facing where it goes, sorted like the characters (11 px above feet). */
-export function scurry(r: Phaser.GameObjects.Sprite, angle: number, now: number) {
-  r.setFrame(String(Math.floor(now / 50) % 2)).setFlipX(Math.cos(angle) < 0).setDepth(r.y - 11);
+/** A rat at floor point (x, y): its sheet rendered offline already lit (tools/art/rat.gen.mjs), drawn at half scale like
+ *  the foes, in the pool of shade they stand in (`shaded`; without: drawn unlit, over the lit world). */
+export function rat(scene: Scene, x: number, y: number, shaded = true) {
+  const tex = scene.textures.get('rat');
+  if (!tex.has('side-run0')) VIEWS.forEach((v, j) => FRAMES.forEach((f, i) => tex.add(`${v}-${f}`, 0, i * FW, j * FH, FW, FH)));
+  const s = scene.add.sprite(x, y, 'rat', 'side-idle0').setOrigin(0.5, SOLE / FH).setScale(0.5);
+  if (!shaded) return s;
+  s.setBlendMode(prelit(scene));
+  const sh = scene.add.image(x, y, shade(scene, 22)).setScale(0.5), follow = () => sh.setPosition(s.x, s.y).setDepth(s.depth - 0.5);
+  scene.events.on(Phaser.Scenes.Events.POST_UPDATE, follow);
+  s.once(Phaser.GameObjects.Events.DESTROY, () => { scene.events.off(Phaser.Scenes.Events.POST_UPDATE, follow); sh.destroy(); });
+  return s;
+}
+
+type Rat = Phaser.GameObjects.Sprite;
+const STRIDE = 15; // room px of floor a gallop covers
+/** Shows `pose`, turned toward `angle`: it swings round over a few frames and keeps its view till well past the next
+ *  one's edge, so a path of small steps does not flicker it. Sorted like the characters (11 px above its feet). */
+function show(r: Rat, angle: number, pose: string) {
+  const { ShortestBetween, Wrap } = Phaser.Math.Angle, deg = Phaser.Math.RadToDeg, was: number = r.getData('dir') ?? angle;
+  const dir = Wrap(was + Phaser.Math.DegToRad(ShortestBetween(deg(was), deg(angle))) * (1 - Math.exp(-r.scene.game.loop.delta / 60)));
+  let eye: number = r.getData('view') ?? dir;
+  if (Math.abs(Wrap(dir - eye)) > 0.55) eye = Math.round(dir / (Math.PI / 4)) * (Math.PI / 4);
+  const [view, flip] = viewOf(eye);
+  r.setData({ dir, view: eye }).setFrame(`${view}-${pose}`).setFlipX(flip ?? false).setDepth(r.y - 11);
+}
+
+/** The rat runs along `angle`, its gallop turned by the floor it covers, one frame a call at most; `now` 0: it stands. */
+export function scurry(r: Rat, angle: number, now: number) {
+  if (!now) return show(r, angle, `idle${Math.floor(r.scene.time.now / 260) % 4}`);
+  const [x, y]: [number, number] = r.getData('at') ?? [r.x, r.y], k = (r.getData('stride') ?? 0) + Math.min(1, (Math.hypot(r.x - x, (r.y - y) / FLOOR) / STRIDE) * RUN);
+  r.setData({ at: [r.x, r.y], stride: k % RUN, still: 0 });
+  show(r, angle, `run${Math.floor(k) % RUN}`);
+}
+
+const SNIFF = [0, 1, 0, 1, 2, 2, 1, 0, 3, 3, 1]; // sitting up: which frame, 170 ms each
+/** Stopped: it looks back over its shoulder at what is along `look` (none: straight ahead), then turns to it, and now and
+ *  then sits up to sniff the air; `up`: up at once, and stays so. */
+export function wait(r: Rat, now: number, look?: number, up = false) {
+  if (!r.getData('still')) r.setData({ still: now, at: undefined });
+  const t = now - r.getData('still'), dir: number = r.getData('dir') ?? 0, off = look === undefined ? 0 : Phaser.Math.Angle.Wrap(look - dir);
+  if (!up && t < 700 && Math.abs(off) > 1) return show(r, dir, off < 0 !== r.flipX ? 'backl' : 'backr'); // (mirrored, its left is its right)
+  // Turned to it, but never square to us or away: end on, so small a body is a blot; its silhouette reads from three quarters.
+  const a = look === undefined ? dir : Math.abs(Math.cos(look)) > 0.4 ? look : Math.atan2(Math.sign(Math.sin(look)), Math.cos(look) < 0 ? -1 : 1);
+  const s = up ? t : ((t - 700) % 4600) - 900; // ms since it began to sit up
+  show(r, a, s < 0 || (s > 2600 && !up) ? `idle${Math.floor(now / 260) % 4}` : s < 100 || (s > 2500 && !up) ? 'rise' : `sit${SNIFF[Math.floor(s / 170) % SNIFF.length]}`);
+}
+
+/** It gnaws at what lies along `angle`, in bursts, its head up between them. */
+export function gnaw(r: Rat, angle: number, now: number) {
+  r.setData('dir', angle);
+  show(r, angle, now % 900 < 640 ? `gnaw${Math.floor(now / 80) % 2}` : 'idle2');
 }
 
 /** The rat is gone: a puff of grey. */
@@ -141,7 +156,7 @@ const SWARM = 8_900; // over the lit world, under the effects (dark.ts)
 export function swarm(scene: Scene, x: number, y: number, n: number, radius: number): Swarm {
   motes(scene, x, y - 8, 24, [GREY, SILVER, DARK, BLOOD[1]], y + 1, 14, 16);
   // Each rat runs its own loop round the pack's middle, at its own distance and pace, half of them the other way.
-  const pack = Array.from({ length: n }, (_, i) => ({ s: rat(scene, x, y), a: (i / n) * 2 * Math.PI, r: 4 + ((i * 7) % (radius + 3)), w: (i % 2 ? 1 : -1) * (3 + (i % 4)) }));
+  const pack = Array.from({ length: n }, (_, i) => ({ s: rat(scene, x, y, false), a: (i / n) * 2 * Math.PI, r: 4 + ((i * 7) % (radius + 3)), w: (i % 2 ? 1 : -1) * (3 + (i % 4)) }));
   const shade = scene.add.graphics().setDepth(SWARM - 1);
   let dustAt = 0, at = { x, y };
   return {

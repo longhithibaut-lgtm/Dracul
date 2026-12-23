@@ -55,12 +55,10 @@ export function glint(scene: Phaser.Scene, x: number, y: number) {
 export function hurt(scene: Phaser.Scene, k = 1) {
   const cam = scene.cameras.main, w = cam.width / cam.zoom, h = cam.height / cam.zoom;
   cam.shake(130 + 50 * (k - 1), new Phaser.Math.Vector2((3 * Math.sqrt(k)) / w, (3 * Math.sqrt(k)) / h));
-  // One soft blood-red pulse and a dark frame closing in: short and translucent, never a full-screen white-out.
+  // One soft blood-red pulse, never a full-screen white-out; the veins come in from the edges with it (hud.ts).
   animate(scene, 19_000, 260, (g, t) => {
-    const k = t / 260, b = Math.round(14 * (1 - k) ** 2);
+    const k = t / 260;
     g.setScrollFactor(0);
     g.fillStyle(BLOOD, 0.28 * (1 - k) ** 2).fillRect(-8, -8, w + 16, h + 16);
-    g.fillStyle(DRIED, 0.75 * (1 - k)).fillRect(-8, -8, w + 16, b + 8).fillRect(-8, h - b, w + 16, b + 8)
-      .fillRect(-8, b, b + 8, h - 2 * b).fillRect(w - b, b, b + 8, h - 2 * b);
   });
 }

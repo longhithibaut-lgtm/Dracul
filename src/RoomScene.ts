@@ -293,6 +293,8 @@ export class RoomScene extends Phaser.Scene {
     Hud.preload(this);
     Room.preload(this, this.layout, this.zoneDoor() ?? { x: 0, y: 0 });
     Foes.preload(this); // the training room calls them into any room
+    Rats.preload(this);
+    if (this.beat && this.layout === 'hall') Prologue.preload(this);
     Pnj.preload(this);
     if (this.layout === 'refuge') { Ronge.preload(this); Satchel.preloadChest(this); Carte.preload(this, 'necropolis'); Carte.preload(this, 'catacombs'); } // its map table
     if (this.layout === 'refuge' || this.layout === 'catacombs') Vesna.preload(this);
@@ -779,6 +781,7 @@ export class RoomScene extends Phaser.Scene {
     const slow = time - this.slowAt;
     this.time.timeScale = this.tweens.timeScale = slow >= 0 && slow < T.feel.slowMs ? Phaser.Math.Linear(T.feel.slow, 1, (slow / T.feel.slowMs) ** 2) : 1;
     this.prologue?.update(time, delta);
+    this.hud.bare(this.cut || !!this.prologue?.calm);
     if (this.ronge) this.ronge.show(this.prologue?.ronge ?? (Shop.beast(Save.data) ? 'beast' : Phaser.Math.Distance.BetweenPoints(this.hero.body!.center, Refuge.RONGE) < T.ronge.notice ? 'look' : this.haven?.lap(time) ? 'lap' : 'idle'), time, this.hero.x);
     this.vesna?.show(this.stall || Phaser.Math.Distance.BetweenPoints(this.hero.body!.center, this.vesna.s) < T.ronge.notice || this.haven?.counting(time) ? 'count' : 'idle', time);
     this.pnj?.step(time, delta);

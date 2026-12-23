@@ -159,7 +159,7 @@ const sit = (rig, o, pos, yaw, objects) => {
 const bowed = (rig, held) => sit(rig, { drop: 46, lean: 0.42, turn: 0.45, yaw: -0.35, tilt: 0.45, head: [0, 1, -1], hair: [0, 1.5], knee: [0, 0.2, 1],
   feet: [[-7, 40, -1, 1.4], [6, 30, -1, 0.6]], r: [[-10, 24, 21], [-1, 0, -0.3], [0.3, 1, -0.2]], l: [[15, -8, 6], [1, -0.4, 0], [0.4, -0.2, -0.6]], curl: 0.2, spread: 1.2 },
   [62, 4, 0], -PI / 2, [spread(COAT), lantern(97, 10, 0.5), ...held]);
-cell('wake-5', (rig) => bowed(rig, [stake([96, 12, 15], [80, 15, 18], 2.6)]));
+cell('wake-5', (rig) => bowed(rig, [stake([98, 16, 6], [87, 17, 38], 3)]));
 cell('wake-6', (rig) => bowed(rig, []));
 const FALLEN = { ...COAT, f: [61, -40], n: 22, out: (x, y) => Math.max(Math.abs(x - 61) - 13 - 0.35 * (y + 6) - 2 * vn(y / 3, 0, 3), -4 - y), hang: (x) => 11 + 13 * vn(x / 5, 0, 6) + 0.045 * (x - 61) ** 2 };
 cell('wake-7', (rig) => sit(rig, { drop: 9.5, lean: 0.5, tilt: 0.6, head: [0, 1.5, -1.5], hair: [0, 2.5], feet: [[-6, 20, 13, -0.3], [6, 18, 13, -0.4]],
