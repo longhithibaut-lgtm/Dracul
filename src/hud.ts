@@ -164,6 +164,7 @@ export function create(scene: Phaser.Scene): Hud {
   const scrimL = scene.add.image(0, 0, soft(scene, 330, 140, 0.6, 90, 105, 160, 80)).setOrigin(0);
   const scrimR = scene.add.image(0, 0, soft(scene, 200, 120, 0.6, 130, 88, 120, 60)).setOrigin(0);
   const low = blank().setAlpha(0), lowNum = blank();
+  veins(scene, cam.width, cam.height); // drawn now (40 ms), not at the first blow
   const halo = img('halo'), heart = img('heart40'), vein = img('vein24'), space = img('space');
   const pouch = img('pouch0'), gain = blank(), basin = blank();
   const slots = Array.from({ length: 9 }, () => ({ icon: blank().setScale(2), mark: blank(), rare: scene.add.rectangle(0, 0, 10, 2, 0).setOrigin(0).setVisible(false) }));
@@ -201,19 +202,19 @@ export function create(scene: Phaser.Scene): Hud {
 
     ease(gauges, hidden ? 0 : 1, 0.08);
     // Life: the heart, on the beat (lub-dub) swollen a pixel, its halo breathing; faster and the veins in when low.
-    const f = hp / max, lowK = clamp((LOW - f) / (LOW * 2 / 3)), period = f <= LOW ? 620 : 1100, beat = now % period;
+    const f = hp / max, lowK = clamp((LOW - f) / (LOW * 2 / 3)), struck = clamp(1 - (now - hitAt) / 380), period = f <= LOW ? 620 : 1100, beat = now % period;
     const step = frameOf(f, STEPS.heart), up = beat < 110 || (beat > 190 && beat < 270), shake = now - hitAt < 160 ? [2, -2, 1, -1][Math.floor((now - hitAt) / 40)] : 0;
     heart.setFrame(`${up ? 'beat' : 'heart'}${step}`);
     at(heart, `heart${step}`);
     heart.x += shake;
     at(halo, 'halo');
     halo.setAlpha((f <= LOW ? 0.57 : 1) * (0.55 + 0.45 * (up ? 1 : 0)) + (now - healAt < 300 ? 0.5 : 0));
-    if (lowK > 0) {
+    if (lowK > 0 || struck > 0) { // and a blow brings them in a moment, whatever is left
       const key = veins(scene, W, H);
       if (key !== lowKey) low.setTexture((lowKey = key)).setVisible(true);
       low.setPosition(0, 0);
     }
-    low.setAlpha(lowK * (0.85 + 0.15 * (up ? 1 : 0)));
+    low.setAlpha(Math.max(lowK * (0.85 + 0.15 * (up ? 1 : 0)), struck));
     lowNum.setVisible(f <= LOW && hp > 0);
     bl(lowNum, 56, 456);
 

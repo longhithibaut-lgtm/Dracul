@@ -168,12 +168,34 @@ export const exits = (z: ZoneId) => WORLD[z].doors!.map((k) => ZONES[z].DOORS[k]
 export const ups = (z: ZoneId) => WORLD[z].up!.map((k) => ZONES[z].DOORS[k]);
 
 /** Builds zone `z`: its collisions, its gates (`opened`: raised for good), what opens once (`done`: opened), the chunks round the camera. */
+/** What is left of those above, coming down in the Dawn's breach (tools/art/rooms/necropolis.mjs SUNHOLES): black flakes against the light, a pale one here and there,
+ *  drawn in the lit world, so the light alone shows them; each settles a while on the floor, then goes. */
+function ash(scene: Phaser.Scene, cx: number, cy: number, rx: number, ry: number) {
+  const g = scene.add.graphics(), rnd = new Phaser.Math.RandomDataGenerator(['ash']), HIGH = 170;
+  const flakes = Array.from({ length: 130 }, () => {
+    const a = rnd.angle() * Phaser.Math.DEG_TO_RAD, r = Math.sqrt(rnd.frac());
+    return { x: cx + Math.cos(a) * r * rx, y: cy + Math.sin(a) * r * ry, at: rnd.frac(), ms: rnd.between(11000, 19000), sway: rnd.between(3, 9), wide: rnd.between(1, 3) / 2, tall: rnd.frac() < 0.4 ? 1 : 0.5, c: rnd.frac() < 0.12 ? 0xcfc4b0 : 0x060504 };
+  });
+  const draw = (time: number) => {
+    g.clear();
+    if (Phaser.Math.Distance.BetweenPoints(scene.cameras.main.midPoint, { x: cx, y: cy }) > 480) return;
+    for (const f of flakes) {
+      const t = (time / f.ms + f.at) % 1, up = Math.max(0, 1 - t / 0.85), z = up * HIGH; // the last of it lying there
+      g.fillStyle(f.c, Math.min(1, t * 10, (1 - t) * 14)).fillRect(f.x + Math.sin(t * 17 + f.at * 40) * f.sway * Math.min(1, up * 6), f.y - z, 0.5 + Math.abs(Math.cos(time / 420 + f.at * 60)) * f.wide * Math.min(1, 0.4 + up), f.tall); // tumbling, seen edge-on in turn
+    }
+  };
+  g.setDepth(cy + ry); // over the graves and those who stand in it
+  scene.events.on(Phaser.Scenes.Events.UPDATE, draw);
+  scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.events.off(Phaser.Scenes.Events.UPDATE, draw));
+}
+
 export function build(scene: Phaser.Scene, z: ZoneId, opened: readonly string[], done: readonly string[] = []): Room {
   const D = ZONES[z], obstacles = scene.physics.add.staticGroup(), pits = scene.physics.add.staticGroup();
   for (const [x, y, w, h] of D.BOXES) obstacles.add(scene.add.zone(x + w / 2, y + h / 2, w, h));
   for (const [x, y, w, h] of D.PITS) pits.add(scene.add.zone(x + w / 2, y + h / 2, w, h));
   const lit = runMask(D.HOLY, D.W, D.H), r = ups(z)[0], spawns = D.SPAWNS.map(([x, y]) => ({ x, y })), chunks = new Chunks(scene, z);
   const lamps = D.LANTERNS.map(([x, y]) => ({ x, y }));
+  if (z === 'necropolis') ash(scene, 2620, 360, 120, 80);
   for (const l of lamps) Lantern.still(scene, l.x, l.y); // their pools burn like a planted lantern's (RoomScene)
   return {
     bounds: new Phaser.Geom.Rectangle(0, 0, D.W, D.H),
