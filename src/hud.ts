@@ -29,6 +29,7 @@ export type Hud = {
   threats(enemies: { x: number; y: number }[]): void; // room px on the view; off it, a pip points at each
   boss(name: string | undefined, hp?: number, max?: number): void; // a guardian's cord at the top; undefined: none
   say(who: string, text: string, ms: number): void; // a line spoken, under the middle of the screen, `ms` long
+  bare(on: boolean): void; // the words alone (a scene plays): the life, the blood and the powers fade out
 };
 
 // The mockup's colours as its renderer shows them (tone-mapped, snapped to the palette).
@@ -172,6 +173,7 @@ export function create(scene: Phaser.Scene): Hud {
   const titleScrim = blank(), titleSmear = blank(), titleText = blank();
   const band = scene.add.rectangle(0, 0, 1, 1, 0x000000, 0.6).setOrigin(0).setVisible(false), lineRows = Array.from({ length: 5 }, blank);
   const pips = scene.add.graphics();
+  const gauges = scene.add.layer([scrimL, scrimR, low, lowNum, halo, heart, vein, space, pouch, gain, basin, ...slots.flatMap((o) => [o.icon, o.mark, o.rare]), strip, ...brands, mice, keyE, keyR, pips]).setDepth(-0.5); // under the words
   scene.cameras.main.ignore(scene.children.list.filter((o) => !before.has(o)));
   // Every object made after this is the world's: the HUD camera ignores it.
   const ignoreNew = (o: Phaser.GameObjects.GameObject) => cam.ignore(o);
@@ -185,7 +187,7 @@ export function create(scene: Phaser.Scene): Hud {
   let items: readonly Item[] | undefined, size = 0, itemAt = -1e9;
   let titleAt = -1e9, titleMs: number = T.expedition.titleMs, titleY = 40, lineEnd = -1e9, lowKey = '';
   let boss: { hp: number; max: number; hitAt: number; shown: number } | undefined;
-  let threats: { x: number; y: number }[] = [];
+  let threats: { x: number; y: number }[] = [], hidden: boolean | undefined;
 
   // An alpha eased toward `to` (fades, never pops).
   const ease = (o: { alpha: number; setAlpha(a: number): unknown }, to: number, k = 0.12) => o.setAlpha(o.alpha + (to - o.alpha) * k);
@@ -197,6 +199,7 @@ export function create(scene: Phaser.Scene): Hud {
     const br = (o: Phaser.GameObjects.Image, x: number, y: number) => o.setPosition(W - MW + x, H - MH + y);
     const at = (o: Phaser.GameObjects.Image, f: string, put = bl) => put(o, FRAMES[f][4], FRAMES[f][5]);
 
+    ease(gauges, hidden ? 0 : 1, 0.08);
     // Life: the heart, on the beat (lub-dub) swollen a pixel, its halo breathing; faster and the veins in when low.
     const f = hp / max, lowK = clamp((LOW - f) / (LOW * 2 / 3)), period = f <= LOW ? 620 : 1100, beat = now % period;
     const step = frameOf(f, STEPS.heart), up = beat < 110 || (beat > 190 && beat < 270), shake = now - hitAt < 160 ? [2, -2, 1, -1][Math.floor((now - hitAt) / 40)] : 0;
@@ -352,6 +355,10 @@ export function create(scene: Phaser.Scene): Hud {
       titleText.setTexture(words(scene, [t], o.size ?? 30, BONE, 0.85));
       titleSmear.setTexture(smear(scene, titleText.width - 2));
       titleScrim.setTexture(soft(scene, titleText.width + 120, 100, 0.45, (titleText.width + 120) / 2, 46, titleText.width / 2 + 70, 40));
+    },
+    bare(on) {
+      if (hidden === undefined) gauges.setAlpha(on ? 0 : 1); // no fade as the room opens
+      hidden = on;
     },
     threats(list) {
       threats = list;

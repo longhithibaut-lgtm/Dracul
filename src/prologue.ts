@@ -48,6 +48,9 @@ function finish(scene: Phaser.Scene) {
   scene.scene.restart({} satisfies Run);
 }
 
+/** Nothing threatens him yet: the HUD waits for the ghoul. */
+const CALM: readonly Beat[] = ['noir', 'pieu', 'rat'];
+
 export type Director = ReturnType<typeof play>;
 
 /** Black over the world, under the HUD's words (on the HUD's own camera: a camera's fade leaves the room's glows lit). */
@@ -297,7 +300,7 @@ export function play(c: Ctx, beat: Beat) {
   fDown = () => lying?.();
 
   return {
-    get beat() { return S.beat; }, get posed() { return S.posed; }, get ronge() { return S.ronge; }, lights: () => S.lights,
+    get beat() { return S.beat; }, get calm() { return CALM.includes(S.beat); }, get posed() { return S.posed; }, get ronge() { return S.ronge; }, lights: () => S.lights,
     update(time: number, delta: number) { stepRat(time, delta); for (const u of update) u(time, delta); },
     /** A foe killed: the ghoul (the rat back, to the ray), the crossbowman. */
     killed(e: Sprite) {
