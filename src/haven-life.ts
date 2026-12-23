@@ -12,7 +12,8 @@ import * as Loot from './loot.ts';
 import * as Fx from './fx.ts';
 import * as Sfx from './sfx.ts';
 import * as Rats from './rats.ts';
-import { CHEST, RONGE, VESNA } from './refuge.ts';
+import { RONGE, VESNA } from './refuge.ts';
+import { candles, type Flame } from './dark.ts';
 
 // The refuge's life and keepsakes (haven.ts decides what shows): the basin's blood, its drips and ripples; the flames
 // lit by the upgrades (a brazier lights the hall for real: dark.ts takes it as a light); the marks of his deaths by his
@@ -94,14 +95,15 @@ export function create(scene: Scene, api: Api) {
   const flames = Haven.lit(S), fires: { f: Haven.Flame; glow: Phaser.GameObjects.Image; I: number }[] = [];
   const stubs = scene.add.graphics().setDepth(DECAL + 1);
   for (const f of flames) {
-    const big = f.kind === 'brazier', k = big ? 1 : f.kind === 'sconce' ? 0.75 : 0.5;
-    for (const dx of big ? [-2, 0, 2] : [0]) scene.add.sprite(f.x + dx, f.y + (dx ? 1 : 0), 'dark-flame').setOrigin(0.5, 1).setScale(k).setDepth(FLAME).play({ key: 'dark-flame', startFrame: (f.x + dx) % 3 });
+    const big = f.kind === 'brazier';
     if (f.kind === 'stub') { // a stub of wax on the floor under its flame
       stubs.fillStyle(0x8a7c63).fillRect(f.x - 0.5, f.y, 1, 2.5).fillStyle(0x4a4236).fillRect(f.x, f.y, 0.5, 2.5);
     }
     const glow = scene.add.image(f.x, f.y - (big ? 3 : 1.5), glowKey).setDepth(FLAME - 1).setBlendMode(Phaser.BlendModes.ADD).setScale(big ? 2.4 : f.kind === 'sconce' ? 1.3 : 0.7).setAlpha(0.3);
     fires.push({ f, glow, I: 1 });
   }
+
+  candles(scene, flames.map((f): Flame => [f.x, f.y + (f.kind === 'brazier' ? 2 : 0.5), f.floor - 10.5, f.kind === 'brazier' ? 2 : f.kind === 'sconce' ? 1 : 0]));
 
   // ---- his deaths: a mark scratched on the apse's wall for each, by fives; his ashes spilt before the coffin ----
   const g = scene.add.graphics().setDepth(DECAL);
@@ -141,7 +143,7 @@ export function create(scene: Scene, api: Api) {
   })).setScale(0.5).setDepth(700); // over the pew's sprites
 
   // ---- the rats: each about its home, still a while, then a dash; away from him when he comes near ----
-  const solid = [...(freed ? V.BOXES : D.BOXES), [CHEST.x - 14, CHEST.y - 8, 28, 12], [RONGE.x - 7, RONGE.y - 8, 20, 16], ...(freed ? [[VESNA.x - 14, VESNA.y - 7, 28, 10]] : [])];
+  const solid = [...(freed ? V.BOXES : D.BOXES), [RONGE.x - 7, RONGE.y - 8, 20, 16], ...(freed ? [[VESNA.x - 14, VESNA.y - 7, 28, 10]] : [])];
   const free = (x: number, y: number) => !solid.some(([bx, by, bw, bh]) => x >= bx - 3 && x < bx + bw + 3 && y >= by - 2 && y < by + bh + 2);
   const clear = (a: P, b: P) => { const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 2); for (let i = 1; i <= n; i++) if (!free(a.x + ((b.x - a.x) * i) / n, a.y + ((b.y - a.y) * i) / n)) return false; return true; };
   const rats = Haven.RATS.filter((r) => !r.vesna || freed).map((home) => ({ home, s: Rats.rat(scene, home.x, home.y).setDepth(home.y - 11), to: undefined as P | undefined, until: 0 }));

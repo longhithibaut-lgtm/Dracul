@@ -184,7 +184,7 @@ export function render(scene) {
     const Vx = -vx, Vy = -vy, Vz = -vz;
     const ndv = Math.max(0, Nn[0] * Vx + Nn[1] * Vy + Nn[2] * Vz);
     for (const l of lights) {
-      if (l.only && (!hitO || !l.only.includes(hitO.name))) continue;
+      if (l.only && (!hitO || !l.only.includes(hitO.name)) || l.body && m.lantern) continue; // body: a light for the body alone, not its lantern
       const dx = l.p[0] - P[0], dy = l.p[1] - P[1], dz = l.p[2] - P[2]; const dist = Math.hypot(dx, dy, dz);
       if (dist > l.R) continue;
       const ux = dx / dist, uy = dy / dist, uz = dz / dist;

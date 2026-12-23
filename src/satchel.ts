@@ -1,8 +1,6 @@
 import Phaser from 'phaser';
 import * as Font from './font.ts';
-import { ZOOM, prelit } from './dark.ts';
-import { FW, FH, SOLE } from './chest.data.ts';
-import chestSheet from './chest.png';
+import { ZOOM } from './dark.ts';
 import { FAMILY, ITEMS, RARITY, SLOTS, describe, type Family, type Item, type ItemId, type Worn } from './items.ts';
 
 // How the items show (items.ts): their 7x7 icons in the HUD shelf's palette, and the panel where they are worn: « Le
@@ -18,13 +16,6 @@ export const RARE = [GREY, BLOOD[2], GLOW];
 /** An empty slot shows a ghost of its family. */
 const GHOST: Record<Family, ItemId> = { arme: 'acier', relique: 'flacon', talisman: 'chapelet' };
 const UI = 20_000; // over the room and its vignette, unlit (dark.ts)
-
-/** Le coffre of the refuge (tools/art/chest.gen.mjs, rendered already lit like le Rongé), its floor point at (x, y). */
-export function preloadChest(scene: Phaser.Scene) {
-  if (!scene.textures.exists('chest')) scene.load.image('chest', chestSheet);
-}
-export const chest = (scene: Phaser.Scene, x: number, y: number) =>
-  scene.add.image(x, y, 'chest').setOrigin(0.5, SOLE / FH).setScale(0.5).setDepth(y).setBlendMode(prelit(scene)).setSize(FW, FH);
 
 /** Item `id`'s icon at (x, y), `k` px a pixel; `ghost`: all in one dim colour. */
 export function paint(put: (x: number, y: number, w: number, c: number) => void, id: ItemId, x: number, y: number, k = 1, ghost?: number) {

@@ -89,7 +89,13 @@ uniform vec4 uPool1;
 uniform vec4 uPool2;
 uniform vec4 uPool3;
 uniform float uTorch;
-uniform float uSteady;
+uniform float uBreath;
+uniform float uDead;
+uniform vec4 uCold;
+uniform vec4 uRelit0;
+uniform vec4 uRelit1;
+uniform vec4 uRelit2;
+uniform vec4 uRelit3;
 uniform float uFrame;
 uniform float uZoom;
 uniform float uTexel;
@@ -104,6 +110,7 @@ varying vec2 outTexCoord;
 const vec3 LAMP = ${vec(L('#c8c874'))};
 const vec3 NIGHT = ${vec(L('#7c8a86'))};
 const vec3 HOLY = ${vec(L('#e8c878'))};
+const vec3 COLD = ${vec(L('#5a7ea0').map((v, _, a) => v / a[2]))};
 const vec3 POOL = ${vec(L('#f6e2ae'))};
 const vec2 BURNS = vec2(${T.lantern.radius.toFixed(1)}, ${(T.lantern.radius * T.lantern.squash).toFixed(1)});
 
@@ -143,6 +150,10 @@ vec4 pool(vec3 P, vec3 n, vec4 o) {
   float soot = 0.94 + 0.06 * sin(9.0 * d.x + 4.0 * sin(6.0 * d.y)) * sin(8.0 * d.y - 5.0 * d.x); // through dirty glass
   return vec4(POOL * max(o.z, 1.0) * (6.2 - 1.9 * r) * post * soot * max(0.0, (dot(n, normalize(v)) + 0.45) / 1.45), 1.0) * k;
 }
+// How much of its flames' light a room put out has back at w: round each place relit (x, y, radius, how much).
+float relit(vec2 w, vec4 o) {
+  return o.w <= 0.0 ? 0.0 : o.w * (1.0 - smoothstep(o.z * 0.45, o.z, length((w - o.xy) * vec2(1.0, 1.3))));
+}
 // The baked light comes in up to four textures, a 2 x 2 block of a zone's chunks (uQuad: its first room px, a chunk's
 // size); a room's is one, the first.
 vec3 baked(vec2 qd, vec2 uv) {
@@ -173,10 +184,21 @@ void main() {
     vec3 g = floor(baked(qd, vec2(uv.x, 1.0 - (uv.y + 2.0) / 3.0)) * 255.0 + 0.5);
     float ny = (g.b - 128.0) / 127.0;
     vec3 P = vec3(w.x, w.y + g.g - 64.0, g.r - 64.0), n = vec3(0.0, ny, sqrt(max(0.0, 1.0 - ny * ny)));
-    // The flames gutter (uTorch), their warm light with them; the cold moon holds still (uSteady: unflickered).
-    T = s * s * s * 4.0 * mix(uTorch, uSteady, clamp(1.2 - 4.0 * (s.r / max(s.b, 0.004) - 1.0), 0.0, 1.0));
-    Lt = T + uAmb;
+    // The flames gutter (uTorch) or breathe, each corner in its own time (uBreath), their warm light with them; the cold
+    // moon holds still.
+    float hot = 1.0 - clamp(1.2 - 4.0 * (s.r / max(s.b, 0.004) - 1.0), 0.0, 1.0);
+    T = s * s * s * 4.0 * mix(1.0, uTorch, hot);
     E = e * e;
+    if (uBreath > 0.0) T *= 1.0 - uBreath * hot * (0.5 + 0.5 * sin(uFrame * 0.97 + w.x * 0.045) * sin(uFrame * 0.62 + w.y * 0.06));
+    // Its flames out (uDead): only the cold is left, which their orange light holds too little blue to be, pooled round uCold
+    // (x, y, radius, strength), faint beyond; and what is relit.
+    if (uDead > 0.0) {
+      float close = 1.0 - smoothstep(0.0, uCold.z, length((w - uCold.xy) * vec2(1.0, 1.4)));
+      float k = max(1.0 - uDead, max(max(relit(w, uRelit0), relit(w, uRelit1)), max(relit(w, uRelit2), relit(w, uRelit3))));
+      T = mix(COLD * clamp(T.b - 0.2 * T.r, 0.0, 0.5) * uCold.w * (0.3 + 0.7 * close), T, k);
+      E *= k;
+    }
+    Lt = T + uAmb;
     Lt += point(P, n, uNight.xyz, uNight.w, 140.0, 420.0, NIGHT);
     vec4 H = vec4(0.0);
     if (uPool0.z > 0.0) H = pool(P, n, uPool0) + pool(P, n, uPool1) + pool(P, n, uPool2) + pool(P, n, uPool3);
@@ -278,9 +300,12 @@ class DarkNode extends Phaser.Renderer.WebGL.RenderNodes.BaseFilterShader {
     pm.setUniform('uNight', c.night);
     for (let i = 0; i < 4; i++) { pm.setUniform(`uOrder${i}`, c.order[i] ?? [0, 0, 0, 0]); pm.setUniform(`uPool${i}`, c.pools[i] ?? [0, 0, 0, 0]); }
     pm.setUniform('uTorch', c.torch);
-    pm.setUniform('uSteady', c.look.torch ?? 1);
     pm.setUniform('uFrame', c.frame);
-    const k = c.look;
+    const k = c.look, out = k.out;
+    pm.setUniform('uBreath', k.breath ?? 0);
+    pm.setUniform('uDead', out?.k ?? 0);
+    pm.setUniform('uCold', out?.cold ?? [0, 0, 1, 0]);
+    for (let i = 0; i < 4; i++) pm.setUniform(`uRelit${i}`, out?.relit[i] ?? [0, 0, 0, 0]);
     pm.setUniform('uTexel', k.texel);
     pm.setUniform('uKeep', [k.albedo ? k.sprites ?? 0 : 0, k.warm ?? 0.8]);
     pm.setUniform('uAmb', L(k.amb).map((v) => v * 0.9));
@@ -337,6 +362,63 @@ function grids(scene: Phaser.Scene, key: string, frames: string[][], pal: Record
 const FLAME = ['..W..|.yWy.|.YWY.|yYWYy|.oYo.|..o..', '.....|..y..|.yW..|.YWYy|yYWY.|.oYo.', '.....|..y..|..Wy.|yYWY.|.YWYy|.oYo.'].map((f) => f.split('|'));
 const FLAME_PAL = { W: '#ffd890', Y: '#e8a040', y: '#c06a20', o: '#8a4516' };
 
+/** A living flame: the texel over its wick (room px), its depth (that of the floor row it stands on: the world hides it as it
+ *  does the hero), its size: 0 a candle, 1 a sconce, 2 a brazier. */
+export type Flame = [number, number, number, number];
+const CANDLE = ['.....|.....|..y..|..Y..|.yWy.|.YWY.|..o..', '.....|..y..|..Y..|.yWy.|.YWY.|.YWY.|..o..', '.....|.....|...y.|..Yy.|.yWY.|.YWY.|..o..', '.....|.....|.y...|.yY..|.YWy.|.YWY.|..o..',
+  '.....|.....|.....|.....|..Y..|.yWy.|..o..', '.....|.....|.....|.....|.....|..y..|..o..'].map((f) => f.split('|')); // upright, tall, blown right, left, low, an ember
+/** A bigger fire's eight images, w x h texels, looped: tongues in a dome, licked upward, white at the coals to red tips. */
+function fire(w: number, h: number) {
+  return [0, 1, 2, 3, 4, 5, 6, 7].map((f) => {
+    const t = (f / 8) * Math.PI * 2;
+    return Array.from({ length: h }, (_, j) => Array.from({ length: w }, (_, i) => {
+      const y = h - 1 - j, x = (i - (w - 1) / 2 + 1.1 * (y / h) * Math.sin(y * 0.7 - t * 2)) / (w / 2);
+      const tall = Math.sqrt(Math.max(0, 1 - x * x)) * (0.62 + 0.24 * Math.sin(x * 5.2 + t) + 0.2 * Math.sin(x * 9.1 - 2 * t + 1)) * h, v = (y + 0.5) / tall;
+      return tall <= 0 || v > 1 ? '.' : v < 0.34 && Math.abs(x) < 0.6 ? 'W' : v < 0.6 ? 'Y' : v < 0.84 ? 'y' : 'o';
+    }).join(''));
+  });
+}
+/** A wisp of smoke off a wick just snuffed: ten images, its thread rising, waving, thinning out from below. */
+const WISP = Array.from({ length: 10 }, (_, f) => Array.from({ length: 24 }, (_, j) => {
+  const y = 23 - j, head = 5 + f * 2.2, x = 4 + Math.round(Math.sin(y * 0.33 - f * 0.5) * (0.4 + y * 0.1));
+  return Array.from({ length: 9 }, (_, i) => (i !== x || y > head || y < f * 2.2 - 3 || (f > 4 && (y * 7 + f * 3) % 5 < f - 4) ? '.' : y > head - 4 || f > 6 ? 's' : 'S')).join('');
+}));
+
+/** Draws `list` alive over their wicks: a flame changes its shape now and then, in its own time; once in a while it gutters
+ *  to an ember, and sometimes smokes. `burns(x, y)`: whether the ones there are lit, asked as it plays (one lit catches from
+ *  an ember; one put out dies in smoke). Drawn in the world as they are, unlit, so what stands in front hides them; only
+ *  those in view are touched. */
+export function candles(scene: Phaser.Scene, list: Flame[], burns: (x: number, y: number) => boolean = () => true) {
+  const keys = [grids(scene, 'dark-candle', CANDLE, FLAME_PAL), grids(scene, 'dark-sconce', fire(9, 11), FLAME_PAL), grids(scene, 'dark-brazier', fire(21, 16), FLAME_PAL)];
+  const wispKey = grids(scene, 'dark-wisp', WISP, { S: '#66706e', s: '#435052' }), blend = prelit(scene), R = Math.random;
+  const all = list.map(([x, y, depth, size]) => {
+    const w = [5, 9, 21][size], img = (key: string, wide: number) => scene.add.image(x - (wide - 1) / 4, y, key).setOrigin(0, 1).setScale(0.5).setDepth(depth).setBlendMode(blend).setVisible(false);
+    return { x, y, size, s: img(keys[size], w), wisp: size ? undefined : img(wispKey, 9), lit: burns(x, y), frame: burns(x, y) ? Math.floor(R() * 4) : -1, at: 0, low: 0, gutter: scene.time.now + 3000 + R() * 30000, smoked: -1e9 };
+  });
+  const step = (time: number) => {
+    const v = scene.cameras.main.worldView;
+    for (const c of all) {
+      const on = burns(c.x, c.y);
+      if (on !== c.lit) { c.lit = on; c.low = 3; c.at = time + 60 + R() * (on ? 700 : 260); if (on) c.frame = -1; } // catching one after the other, going out so
+      const seen = c.x > v.x - 12 && c.x < v.right + 12 && c.y > v.y - 4 && c.y < v.bottom + 16;
+      if (time >= c.at) {
+        if (c.size) { c.frame = (c.frame + 1) % 8; c.at = time + 70 + R() * 60; c.low = 0; if (!on) c.frame = -1; }
+        else if (!on) { if (c.low) { c.low--; c.frame = 4 + (c.low < 2 ? 1 : 0); if (!c.low) { c.smoked = time; c.frame = -1; } } c.at = time + 110; }
+        else if (c.low) { c.low--; c.frame = c.low ? 5 : 4; c.at = time + 90 + R() * 130; }
+        else if (time > c.gutter) { c.low = 1 + Math.floor(R() * 3); c.frame = 4; c.at = time + 80; c.gutter = time + 9000 + R() * 30000; if (R() < 0.3) c.smoked = time + 300; }
+        else { const r = R(); c.frame = r < 0.5 ? 0 : r < 0.72 ? 1 : r < 0.86 ? 2 : 3; c.at = time + 90 + R() * R() * 900; }
+      }
+      c.s.setVisible(seen && c.frame >= 0);
+      if (c.s.visible) c.s.setFrame(String(c.frame));
+      const k = Math.floor((time - c.smoked) / 170);
+      c.wisp?.setVisible(seen && k >= 0 && k < 10);
+      if (c.wisp?.visible) c.wisp.setFrame(String(k)).setAlpha(0.55 - 0.05 * k);
+    }
+  };
+  scene.events.on(Phaser.Scenes.Events.POST_UPDATE, step);
+  scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.events.off(Phaser.Scenes.Events.POST_UPDATE, step));
+}
+
 let registered = false;
 
 /** How a room in the dark is lit and finished, from its mockup. `light`: the texture of its baked light (three bands,
@@ -347,12 +429,15 @@ let registered = false;
  *  `albedo`: the texture of the room's own pixels, so `sprites` caps the light on whatever else is drawn (a sun made for
  *  the ground would burn the dark skins white); `warm`: how much the baked light brightens what is drawn already lit;
  *  `dust`: dust motes in the light, how bright;
+ *  `flames`: its candles, sconces and braziers, drawn alive (candles()); `breath`: how much their light wavers;
+ *  `out`: its flames out, 0 to 1 (changed as it plays: prologue.ts), the cold light left then (pooled round x, y, over a
+ *  radius, how strong) and the places relit (the same);
  *  `grade`: what the shadows and the lights are pushed toward (sRGB offsets), green-brown shadows by default. */
 export type Look = {
   light: string; texel: number; torches: [number, number, number][]; flicker: boolean; amb: string; night: number;
   lamp: [number, number, number]; ys: number; post: [number, number, number, number]; vig: [number, number, number, number]; pal: string[]; wY: number;
-  albedo?: string; sprites?: number; warm?: number; torch?: number; // torch: its baked light (torches, candles) scaled, 1 when none
-  dust?: number; grade?: [number[], number[]];
+  albedo?: string; sprites?: number; warm?: number;
+  flames?: Flame[]; breath?: number; out?: { k: number; cold: V4; relit: V4[] }; dust?: number; grade?: [number[], number[]];
 };
 
 /** The baked light of `src` (its first band, `texel` texels a room px), w x h room px, read back once: at each room px the
@@ -402,6 +487,7 @@ export function light(scene: Phaser.Scene, hero: Sprite, enemies: Phaser.Physics
   const flameKey = grids(scene, 'dark-flame', FLAME, FLAME_PAL);
   if (!scene.anims.exists('dark-flame')) scene.anims.create({ key: 'dark-flame', frames: [0, 1, 2].map((n) => ({ key: flameKey, frame: String(n) })), frameRate: 8, repeat: -1 });
   const flames = look.torches.map(([x, y, k]) => scene.add.sprite(x, y, flameKey).setOrigin(0.5, 1).setDepth(DEPTH + 5).setAlpha(0.6 + 0.4 * k).play({ key: 'dark-flame', startFrame: x % 3 }));
+  if (look.flames) candles(scene, look.flames, (x, y) => !look.out || look.out.k < 0.5 || look.out.relit.some(([rx, ry, r, k]) => k > 0.35 && Math.hypot(x - rx, (y - ry) * 1.3) < r * 0.8));
   const eyes = new Map<Sprite, Phaser.GameObjects.Image>(), shades = new Map<Sprite, Phaser.GameObjects.Image>();
   let tick = 0, lamp0 = 1, torch = 1;
 
@@ -439,7 +525,7 @@ export function light(scene: Phaser.Scene, hero: Sprite, enemies: Phaser.Physics
       lamp0 = 0.9 + 0.08 * Math.sin(time / 400) + Math.random() * 0.04;
       f.frame = (f.frame + 1) % 97;
     }
-    f.torch = torch * (look.torch ?? 1);
+    f.torch = torch;
     f.lamp = [lx, feet + 1, feet - ly, look.lamp[0] * lamp0 * lit];
     f.glass = [lx, ly, lamp0 * lit];
     f.night = [hero.x, feet, 90, look.night];

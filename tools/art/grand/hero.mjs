@@ -30,9 +30,11 @@ export const POSES = {
   },
 };
 
+const AT = { b: 0, z: 0, fold: 0 }; // where the coat was last asked its distance, as MAT: angle off the middle of his back, standing height, fold (-1 groove, 1 crest)
 /** `pose`, beyond a POSES entry (the poses of tools/art/grand/wake.mjs): `shut`, the eyes closed; `out`, the lantern dead
  *  (`noLantern`: not on him); `coatCut`, the coat ends at that standing height (its skirts laid apart, or none); `wear`,
- *  other colours than his (C below). */
+ *  other colours than his (C below); `behind`, seen from behind (1) or from the side (0.5: the coat only): the folds of his back drawn (the coat's vent, the
+ *  shoulder blades, the hair's strands), which the lantern and the lining do from the front. */
 export function hero(pose = 'idle') {
   const P = typeof pose === 'string' ? POSES[pose] : pose;
   const parts = [];
@@ -164,8 +166,9 @@ export function hero(pose = 'idle') {
       const phi = Math.atan2(X, Y);
       const q0 = Math.hypot(X / rx, Y / ry), q1 = Math.hypot(X / (rx * rx), Y / (ry * ry));
       let e = q0 * (q0 - 1) / Math.max(q1, 1e-4);
-      const fa = sstep(52, 14, z);
-      e -= fa * (0.75 * Math.sin(phi * 6 + vn(phi * 2, z * 0.05, 3) * 4 + flare * z * 0.08) + 0.3 * Math.sin(phi * 13 + z * 0.1)) + 0.15 * (vn3(X * 0.4, Y * 0.4, z * 0.3, 8) - 0.5);
+      const fa = sstep(52, 14, z), fold = Math.sin(phi * 6 + vn(phi * 2, z * 0.05, 3) * 4 + flare * z * 0.08);
+      AT.b = phi > 0 ? phi - Math.PI : phi + Math.PI; AT.z = z; AT.fold = fold;
+      e -= fa * (0.75 * fold + 0.3 * Math.sin(phi * 13 + z * 0.1)) + 0.15 * (vn3(X * 0.4, Y * 0.4, z * 0.3, 8) - 0.5);
       const th = lerp(0.75, 30, sstep(53, 61, z));
       let d = Math.max(e, -e - th);
       // front opening (V at chest, open below the belt)
@@ -208,11 +211,25 @@ export const COLOURS = {
   skin: L('#cfcab6'), skinD: L('#9a9580'), vein: L('#6e7470'), blood: L('#5e0710'), bloodD: L('#350608'), bloodF: L('#7e0c12'),
   coat: L('#222020'), coatW: L('#36302c'), coatMud: L('#2c2418'), lining: L('#4c2a5a'), shirt: L('#3e372e'), shirtD: L('#2a251f'),
   pants: L('#2c2925'), boot: L('#3d2c1f'), bootW: L('#5a4430'), belt: L('#3c2819'), iron: L('#3a3632'), rust: L('#5a3420'), hair: L('#121014'), claw: L('#4a4031'), bone: L('#d8cdb0'),
+  fold: L('#070606'), crest: L('#404246'), black: L('#171616'), sheen: L('#3c444a'), // his back's: the coat's grooves and crests, the light on the hair
 };
 function heroMat(P) {
   const C = { ...COLOURS, ...P.wear };
+  // The coat seen from behind, in clean steps of black: grooves and crests down the skirts, the light on the shoulder
+  // blades, the seam of the spine, the vent between the two tails, open on the violet lining as they swing; the hem soaked.
+  const back = (m) => {
+    if (m === M.SLEEVE) return { alb: C.coat, spec: 0.06, gloss: 12, wrap: 0.15 };
+    const { b, z, fold } = AT, skirt = sstep(54, 38, z), swing = Math.min(0.9, Math.max(P.coatFlare, 0) + Math.abs(P.coatSide ?? 0));
+    const vent = (Math.abs(b + 0.12 * (P.coatSide ?? 0)) - 0.05 - 0.22 * swing * sstep(46, 14, z)) * 9; // model units off its lips
+    if (z < 47 && vent < 0) return { alb: swing > 0.1 && b > 0 ? mul(C.lining, 2.5) : C.fold, wrap: 0.3 };
+    let c = mix(C.fold, C.black, Math.max(1 - skirt, sstep(-0.5, 0, fold)) * sstep(0.03, 0.12, Math.abs(b)));
+    c = mix(c, C.crest, Math.max(skirt * sstep(0.55, 0.9, fold), sstep(60, 72, z) * sstep(0.05, 0.2, Math.abs(b)), Number(z < 47 && vent < 1)));
+    c = mix(c, C.bloodD, sstep(24, 15, z) * 0.6);
+    return { alb: c, spec: 0.06, gloss: 12, wrap: 0.15 };
+  };
   return (m, x, y, z, nx, ny, nz) => {
     const n = fbm3(x * 0.6, y * 0.6, z * 0.6, 3, 11);
+    if (P.behind === 1 && m === M.COAT && AT.z > 68 + 8 * h2(Math.floor(x * 0.7), 1, 9) && y < P.neck[1] && Math.abs(x - P.head[0]) < 4.8) m = M.HAIR; // the hair falls over the collar in one ragged curtain
     switch (m) {
       case M.SKIN: {
         let c = mix(C.skin, C.skinD, clamp(n * 1.4 - 0.3));
@@ -240,8 +257,9 @@ function heroMat(P) {
       }
       case M.SLEEVE: case M.COAT: case M.LINING: {
         // inside of the shell = lining (violet signature)
-        const inner = (nx * (x - P.pelvis[0]) + ny * (y - P.pelvis[1])) < -0.2 && z < 60 && m === M.COAT;
+        const inner = (nx * (x - P.pelvis[0]) + ny * (y - P.pelvis[1])) < -0.2 && (P.behind ? AT.z < 55 : z < 60) && m === M.COAT; // (bowed, his back passes ahead of his hips: above the waist it is still the outside)
         if (inner) return { alb: mix(C.lining, mul(C.lining, 0.5), n), spec: 0.12, gloss: 25 };
+        if (P.behind) return back(m);
         let c = mix(C.coat, C.coatW, clamp((n - 0.5) * 2) * 0.5);
         const hemDirt = clamp((26 - z) / 16); c = mix(c, C.coatMud, hemDirt * 0.7);
         if (z < 22 && vn3(x * 0.9, y * 0.9, z * 0.4, 41) > 0.6) c = mix(c, C.bloodD, 0.8); // soaked hem
@@ -262,8 +280,13 @@ function heroMat(P) {
       case M.PANTS: return { alb: mix(C.pants, mul(C.pants, 0.7), n), wrap: 0.2 };
       case M.BOOT: return { alb: mix(C.boot, C.bootW, clamp((n - 0.5) * 3) * 0.6), spec: 0.25, gloss: 22 };
       case M.BELT: return { alb: C.belt, spec: 0.15, gloss: 20 };
-      case M.BUCKLE: case M.IRON: case M.CHAIN: return { alb: mix(C.iron, C.rust, clamp(n * 2 - 0.6)), spec: 0.5, gloss: 40 };
-      case M.HAIR: return { alb: mix(C.hair, L('#221c24'), n * 0.6), spec: 0.12, gloss: 20, wrap: 0, rim: 0.5 };
+      case M.BUCKLE: case M.IRON: case M.CHAIN: return { alb: mix(C.iron, C.rust, clamp(n * 2 - 0.6)), spec: 0.5, gloss: 40, lantern: true };
+      case M.HAIR: if (P.behind === 1) { // lank strands down to the shoulder blades, a cold sheen across the crown
+        const X = x - P.head[0], Z = z - P.head[2], strand = Math.sin(X * 2.1 + vn(X * 0.8, Z * 0.12, 4) * 3);
+        const lit = Math.max(sstep(3.5, 1.5, Math.abs(Z - 4)), 0.4 * sstep(-26, -14, Z));
+        return { alb: mix(C.hair, C.sheen, lit * sstep(0.2, 0.7, strand)), spec: 0.1, gloss: 20, wrap: 0, rim: 0.5 };
+      }
+        return { alb: mix(C.hair, L('#221c24'), n * 0.6), spec: 0.12, gloss: 20, wrap: 0, rim: 0.5 };
       case M.CLAW: { // horn, wet with blood on the claw hand; `clawGlow` (the charge): smouldering dark red
         const r = Math.hypot(x - P.Wr[0], y - P.Wr[1], z - P.Wr[2]) < 13, g = r ? P.clawGlow ?? 0 : 0;
         return { alb: r ? mix(C.claw, C.blood, 0.45) : C.claw, spec: 0.9, gloss: 70, ...(g ? { emi: [0.9 * g, 0.03 * g, 0.03 * g], noAO: true } : {}) };

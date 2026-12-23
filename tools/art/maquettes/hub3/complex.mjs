@@ -8,7 +8,7 @@ import { sconce, skull, pitBodies, cage, hangingCorpse, slumped } from '../grand
 import { vesna, severin, magda, lucian, rats, bats } from './chiefs3.mjs';
 import { coffin, candles, stall, shelves, ringStakes, pitBones, hideFrame, mirror, candelabra } from '../hub/props.mjs';
 import { oldCoffin, ladder } from './props2.mjs';
-import { candles2, sideDoor, doorFrame, archSeal, chiefCoffin, lidUpright, pew, statue, offering, rubble, trainingDummy, weaponRack, grindstone, writingDesk, armoire, coatRail, chest, jarCrate, trophyPike, sideTable, basin2, brazier2, fencingDummy, armchair2 } from './props3.mjs';
+import { candles2, sideDoor, doorFrame, archSeal, chiefCoffin, lidUpright, pew, statue, offering, rubble, trainingDummy, weaponRack, grindstone, writingDesk, armoire, coatRail, chest, lectern, jarCrate, trophyPike, sideTable, basin2, brazier2, fencingDummy, armchair2 } from './props3.mjs';
 
 const STATE = process.env.STATE || 'complet', S = { debut: 0, rat: 0, milieu: 1, complet: 2 }[STATE];
 const FREE = { rat: S >= 1 || STATE === 'rat', brume: S >= 1, loup: S >= 2, bat: S >= 2 }, UP = S >= 2;
@@ -328,7 +328,7 @@ const env = makeEnv(mats);
 
 // ---------- objects ----------
 const objects = [];
-const add = (name, m, pos, yaw = 0, extra = {}) => { const o = { name, pos, yaw, sdf: m.sdf, mat: m.mat, bounds: m.bounds, step: m.step, noSelfAO: m.noSelfAO, noShadow: m.noShadow, id: objects.length, ...extra }; objects.push(o); return o; };
+const add = (name, m, pos, yaw = 0, extra = {}) => { const o = { name, pos, yaw, sdf: m.sdf, mat: m.mat, bounds: m.bounds, step: m.step, noSelfAO: m.noSelfAO, noShadow: m.noShadow, flames: m.flames, id: objects.length, ...extra }; objects.push(o); return o; };
 const lw = (o, l) => [o.pos[0] + Math.cos(o.yaw) * l[0] - Math.sin(o.yaw) * l[1], o.pos[1] + Math.sin(o.yaw) * l[0] + Math.cos(o.yaw) * l[1], o.pos[2] + l[2]];
 const lights = [], L_ = (o) => lights.push(o);
 const WARM = L('#d89a50'), CANDLE = L('#d8b070'), FIRE = L('#e07a30'), COLD = L('#5a6a78');
@@ -370,6 +370,9 @@ add('armoire', armoire(S > 0), [2410, 584, 0]); add('wmirror', mirror(), [2512, 
 add('rail', coatRail(S === 0 ? ['hero', null, null, null, null] : S === 1 ? ['hero', 'rat', 'brume', null, null] : ['hero', 'rat', 'brume', 'loup', 'chauve-souris']), [2440, 690, 0], 0);
 add('chestW', chest(2), [2350, 840, 0], 0.2); add('candlesW', candles2([[2340, 840, 36, 6, 1.2, 0.4, 0.1], [2356, 836, 36, 3, 1.0]]), [0, 0, 0]);
 L_({ p: [2460, 790, 110], c: CANDLE, I: S === 0 ? 1.8 : 2.8, r0: 60, R: 280, soft: 6 }); L_({ p: [2470, 650, 140], c: CANDLE, I: 1.0, r0: 50, R: 200, soft: 6 }); L_({ p: [2348, 838, 46], c: WARM, I: 1.6, r0: 30, R: 200, soft: 4, skip: ['candlesW'] });
+if (process.env.NOHERO) { // the game's: le coffre on its rug, the lectern by his coffin (src/refuge.ts CHEST, LUTRIN), lit by the room like the rest
+  add('chestH', chest(2), [1644, 1577, 0], 0.2); add('lectern', lectern(), [1968, 268, 0], -0.25);
+}
 add('candelabraW', candelabra(), [2530, 760, 0]); lightCand([2530, 760, 74], S === 0 ? 1.6 : 2.8, 'candelabraW');
 L_({ p: [2290, 735, 60], c: WARM, I: 1.4, r0: 40, R: 220, soft: 5, haze: 0.03, hazeR: 8 }); // its light spills into the crypt
 
@@ -400,8 +403,8 @@ add('nestBed', { sdf: (x, y, z) => Math.max(Math.hypot(x / 38, y / 25) - 1 + (fb
   mat: (m, x, y, z) => { const n = nest(x + NEST[0], y + NEST[1]); return { alb: n ? n.c : C.straw, n: n?.N, wrap: 0.45, spec: 0.03 }; }, bounds: [-46, -32, -1, 46, 32, 6], step: 0.5 }, [NEST[0], NEST[1], 0]);
 // le Rongé's corner: tallow stubs by his bed, his bowl, what he gnawed; candles burnt down by the chest
 add('candlesR', candles2([[1944, 1536, 0, 6, 1.4, 0.3, 0.1], [1950, 1542, 0, 3, 1.3], [1938, 1544, 0, 9, 1.5, -0.4, 0.2], [1590, 1566, 0, 7, 1.4, 0.2, 0], [1584, 1574, 0, 4, 1.3], [1596, 1576, 0, 11, 1.5, -0.3, 0.3], [1578, 1568, 0, 2, 1.2, 0, 0, 1]]), [0, 0, 0]);
-L_({ p: [1944, 1548, 16], c: WARM, I: 2.6, r0: 42, R: 320, soft: 4, haze: 0.02, hazeR: 5, skip: ['candlesR', 'leavings'] });
-L_({ p: [1588, 1578, 18], c: WARM, I: 2.8, r0: 44, R: 320, soft: 4, haze: 0.02, hazeR: 5, skip: ['candlesR'] });
+L_({ p: [1944, 1548, 30], c: WARM, I: 1.9, r0: 42, R: 320, soft: 4, haze: 0.02, hazeR: 5, skip: ['candlesR', 'leavings', 'nestBed'] });
+L_({ p: [1588, 1596, 24], c: WARM, I: 2.8, r0: 44, R: 320, soft: 4, haze: 0.02, hazeR: 5, skip: ['candlesR'] });
 add('leavings', { sdf: (x, y, z) => {
   const r = Math.hypot(x - 8, y - 4); let d = Math.max(Math.abs(Math.hypot(r, (z - 6) * 1.5) - 7) - 0.9, z - 5.5, -z); // his wooden bowl
   d = Math.min(d, sdRC(x, y, z, [-14, 10, 1.2], [-3, 14, 1.4], 1.3, 1.0), sdEll(x, y, z, -15, 9.5, 1.6, 2.2, 2.2, 1.8), sdEll(x, y, z, -2, 14.5, 1.6, 2, 2, 1.7)); // a long bone gnawed through
@@ -413,7 +416,7 @@ const HBZ = [[1330, 1330, S >= 2], [2270, 1330, S >= 1], [1290, 1900, S >= 2], [
 HBZ.forEach(([x, y, lit], k) => { add('brazierH' + k, brazier2(lit), [x, y, 0]); if (lit) L_({ p: [x, y, 40], c: FIRE, I: 4.0, r0: 50, R: 420, pad: 6, soft: 6, haze: 0.035, hazeR: 10, skip: ['brazierH' + k] }); });
 // the path of every night: candle stubs along the runner, the corridor candles, two braziers at the stairs
 add('candlesD', candles2([[1756, 1000, 0, 8, 1.2, 0.5, 0.2], [1846, 960, 0, 5, 1.1], [1752, 880, 0, 6, 1.1, -0.4, 0.3], [1194, 1100, 0, 7, 1.1, 0, 0, !FREE.bat], [1246, 1000, 0, 4, 1.0, 0, 0, !FREE.bat],
-  [1762, 1250, 0, 5, 1.1, 0.6, 0.1], [1840, 1420, 0, 4, 1.0], [1760, 1720, 0, 6, 1.1, -0.5, 0.4], [1842, 1900, 0, 3, 1.0, 0, 0, S === 2], [1762, 2060, 0, 5, 1.1, 0.4, -0.2]]), [0, 0, 0]);
+  [1762, 1250, 0, 5, 1.1, 0.6, 0.1], [1840, 1420, 0, 4, 1.0], [1760, 1720, 0, 6, 1.1, -0.5, 0.4], [1842, 1900, 0, 3, 1.0, 0, 0, S !== 1], [1762, 2060, 0, 5, 1.1, 0.4, -0.2]]), [0, 0, 0]);
 L_({ p: [1800, 960, 30], c: WARM, I: 1.8, r0: 40, R: 240, soft: 4, skip: ['candlesD'] }); if (FREE.bat) L_({ p: [1220, 1050, 30], c: WARM, I: 1.4, r0: 40, R: 220, soft: 4, skip: ['candlesD'] });
 for (const [x, y] of [[1762, 1250], [1840, 1420], [1760, 1720], [1762, 2060]]) L_({ p: [x, y, 14], c: WARM, I: S === 0 ? 1.3 : 0.8, r0: 25, R: 170, soft: 4, skip: ['candlesD'] });
 const SCX = [1440, 1680, 1920, 2160, 2380], scLit = x => S === 2 || (S === 1 ? x !== 1440 : (x === 1680 || x === 1920));
@@ -551,8 +554,10 @@ export function decorate(img, sc, noHaze = false) {
     ...(S < 2 ? [[1490, 200, 128, -1, 16], [2110, 200, 120, 1, 14], [1700, 200, 205, 1, 20], [2500, 1250, 145, 1, 26], [1860, 1160, 224, -1, 20]] : [])];
   WEBS.forEach(([x, y, z, d, sz], k) => webAt(x, y, z, d, sz, k + 3 + S * 101));
   // ambient motion: smoke from snuffed candles, wing-blur behind the bats taking off, dust kicked by a running rat
+  if (!process.env.LIVE) { // (the game draws its flames and their smoke itself)
   const smoke = (x, y, z, seed) => { const [cx, cy] = P2(x, y, z); const rr = mulberry32(seed); const ph = rr() * 6; for (let t = 0; t < 26; t += 0.4) plot(cx + Math.sin(t * 0.32 + ph) * (1 + t * 0.14), cy - t, 0.18 * (1 - t / 26), 0.16); };
   for (const [x, y, z, s] of [[1866, 272, 14, 1], [1812, 172, 13, 2], [1842, 1900, 4, 3], ...(S === 0 ? [[1450, 192, 22, 4], [2010, 192, 24, 5], [1528, 1176, 10, 6]] : [])]) smoke(x, y, z, s);
+  }
   const blur = (x, y, z, dx, dy, seed) => { const [cx, cy] = P2(x, y, z); for (let t = 2; t < 14; t += 0.5) for (let w = -2; w <= 2; w++) plot(cx - dx * t + (dy ? w : 0), cy - dy * t + (dx ? w * 0.6 : 0), 0.05 * (1 - t / 14), 0.02); };
   for (const [x, y, z] of [[1300, 1280, 150], [1360, 1350, 120], [1250, 1220, 175], [1420, 1240, 190], [1206, 300, 330], [1236, 230, 420]]) blur(x, y, z, 0.6, 0.8, 1);
   if (!noHaze) haze(img, sc);
