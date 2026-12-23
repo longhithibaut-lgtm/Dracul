@@ -5,8 +5,9 @@ import * as Rats from './rats.ts';
 import * as Loot from './loot.ts';
 import * as Sfx from './sfx.ts';
 import * as Enemy from './enemy.ts';
+import * as Hero from './hero.ts';
 import * as Lantern from './lantern.ts';
-import { lightMap, prelit } from './dark.ts';
+import { ZOOM, lightMap, prelit } from './dark.ts';
 import { runMask } from './logic.ts';
 import type { Room } from './room.ts';
 import * as Dawn from './crypt-dawn.data.ts';
@@ -16,6 +17,8 @@ import type { Hud } from './hud.ts';
 import type { Pose } from './ronge.ts';
 import { ZONES } from './world.ts';
 import { after, leaves, place, readMs, CRYPT, LINES, NECROPOLIS, REFUGE, SPOILS, type Beat, type Event } from './prologue.data.ts';
+import { PATCHES } from './crypt-seals.data.ts';
+import sealsSheet from './crypt-seals.png';
 import type { Run } from './RoomScene.ts';
 
 // The prologue (docs/histoire-proposition.md §2), played in the places that exist: the crypt (layout 'hall'), the
@@ -53,11 +56,6 @@ function finish(scene: Phaser.Scene) {
   scene.scene.restart({} satisfies Run);
 }
 
-/** The Dawn's own images, for the crypt played in the prologue. */
-export function preload(scene: Phaser.Scene) {
-  for (const [k, u] of [['light', dawnLight], ['stones', dawnStones]]) if (!scene.textures.exists(`crypt-dawn-${k}`)) scene.load.image(`crypt-dawn-${k}`, u);
-}
-
 /** The crypt `room` with the Dawn fallen in through its vault (tools/art/crypt-dawn.gen.mjs): its baked light, the lower
  *  rows changed, the stones that fell with it, the two braziers beside it out. The crypt's own images are left as they are. */
 export function dawn(scene: Phaser.Scene, room: Room) {
@@ -73,6 +71,9 @@ export function dawn(scene: Phaser.Scene, room: Room) {
   room.light = lightMap(img(key), w, h, 2);
 }
 
+/** Nothing threatens him yet: the HUD waits for the ghoul. */
+const CALM: readonly Beat[] = ['noir', 'pieu', 'rat'];
+
 export type Director = ReturnType<typeof play>;
 
 /** Black over the world, under the HUD's words (on the HUD's own camera: a camera's fade leaves the room's glows lit). */
@@ -83,20 +84,34 @@ function curtain(scene: Phaser.Scene, alpha: number) {
   return r;
 }
 
-// A broken wax seal (r dark, R red, h its sheen), its two halves apart.
-const SEAL = ['.rr...rr.', 'rRhr.rRRr', 'rRRr.rRRr', '.rr...rr.'], WAX = { r: 0x4e080e, R: 0x8a1a1a, h: 0xc04030 };
-/** « SANS MAISON. PAS DE CIRE. » in the Order's chalk: upright capitals, rubbed thin here and there. */
+/** What only the prologue's crypt needs loaded. */
+export function preload(scene: Phaser.Scene) {
+  for (const [k, u] of [['crypt-seals', sealsSheet], ['crypt-dawn-light', dawnLight], ['crypt-dawn-stones', dawnStones]]) if (!scene.textures.exists(k)) scene.load.image(k, u);
+}
+
+// The Order's chalk hand, seven rows a letter, a room texel a dot.
+const CHALK: Record<string, string> = {
+  S: '.###.|#....|#....|.##..|...#.|...#.|###..', A: '..#..|..#..|.#.#.|.#.#.|.###.|#...#|#...#', N: '#..#|##.#|##.#|#.##|#.##|#..#|#..#', M: '#...#|##.##|##.##|#.#.#|#...#|#...#|#...#',
+  I: '#|#|#|#|#|#|#', O: '.##.|#..#|#..#|#..#|#..#|#..#|.##.', P: '###.|#..#|#..#|###.|#...|#...|#...', D: '##..|#.#.|#..#|#..#|#..#|#.#.|##..', E: '####|#...|#...|###.|#...|#...|####',
+  C: '.##.|#..#|#...|#...|#...|#..#|.##.', R: '###.|#..#|#..#|###.|#.#.|#.#.|#..#', '.': '.|.|.|.|.|.|#', ' ': '..|..|..|..|..|..|..',
+};
+/** « SANS MAISON. PAS DE CIRE. » chalked by hand on his sarcophagus' side: the letters uneven, rubbed thin here and there. */
 function chalk(scene: Phaser.Scene) {
   const key = 'prologue-chalk';
   if (scene.textures.exists(key)) return key;
-  const t = scene.textures.createCanvas(key, 120, 34)!, g = t.context;
-  g.font = 'bold 13px serif';
-  g.textAlign = 'center';
-  g.fillStyle = '#d8d0bc';
-  LINES.chalk.forEach((l, i) => g.fillText(l, 60, 13 + i * 16));
-  const d = g.getImageData(0, 0, 120, 34);
-  for (let i = 3; i < d.data.length; i += 4) d.data[i] = d.data[i] > 90 && Math.random() > 0.22 ? 210 : 0; // hard pixels, gaps
-  g.putImageData(d, 0, 0);
+  const t = scene.textures.createCanvas(key, 70, 19)!;
+  LINES.chalk.forEach((line, j) => {
+    let x = j * 3;
+    [...line].forEach((l, k) => {
+      const rows = CHALK[l].split('|'), y = j * 9 + ((k * 7 + j * 5) % 3 === 0 ? 1 : 0);
+      rows.forEach((r, v) => [...r].forEach((c, u) => {
+        if (c !== '#') return;
+        t.context.fillStyle = `rgba(216,208,188,${(u * 5 + v * 3 + k * 11 + j) % 7 ? 0.85 : 0.4})`;
+        t.context.fillRect(x + u, y + v, 1, 1);
+      }));
+      x += rows[0].length + 1;
+    });
+  });
   t.refresh();
   return key;
 }
@@ -157,12 +172,13 @@ export function play(c: Ctx, beat: Beat) {
       if (!next && rat.then) { const t = rat.then; rat.then = undefined; t(); }
       if (!rat?.s.active) return;
       const look = Phaser.Math.Angle.BetweenPoints(r, feet()); // stopped, it turns to him
-      Rats.scurry(r, look, 0);
+      Rats.wait(r, time, look, !!r.getData('high'));
       return void (r.getData('high') && r.setDepth(r.getData('high'))); // up on a lid
     }
     const step = (75 * delta) / 1000, a = Phaser.Math.Angle.BetweenPoints(r, next);
     if (dist(r, next) <= step) { r.setPosition(next.x, next.y); rat.way.shift(); } else r.setPosition(r.x + Math.cos(a) * step, r.y + Math.sin(a) * step);
     Rats.scurry(r, a, time);
+    if (r.getData('high')) r.setDepth(r.getData('high'));
   };
   const ratGone = () => { if (rat) Rats.vanish(scene, rat.s); rat = undefined; };
 
@@ -173,17 +189,16 @@ export function play(c: Ctx, beat: Beat) {
   const fade = (o: Phaser.GameObjects.Rectangle, to: number, ms: number) => { const from = o.alpha, t0 = scene.time.now; update.push((time) => void (o.active && o.setAlpha(from + (to - from) * Math.min(1, (time - t0) / ms)))); };
 
   if (place(beat) === 'hall') {
-    // Chalk on his sarcophagus' flank; the three others emptied, their red wax seals broken, their chains cut.
-    scene.add.image(CRYPT.lie.x, CRYPT.lie.y + 15, chalk(scene)).setScale(0.5).setDepth(CRYPT.lie.y + 12).setAngle(-3);
-    const g = scene.add.graphics();
-    for (const s of CRYPT.seals) { // a disc of red wax cracked in two, the halves apart; a cut chain hanging either side
-      g.setDepth(s.y + 14);
-      SEAL.forEach((row, j) => [...row].forEach((k, i) => k !== '.' && g.fillStyle(WAX[k as keyof typeof WAX]).fillRect(s.x - 4 + i, s.y + 8 + j, 1, 1)));
-      for (let i = 0; i < 6; i++) {
-        g.fillStyle(i % 2 ? 0x3a3632 : 0x77716a).fillRect(s.x - 17 + i * 2, s.y + 9 + Math.round(i * 0.6), 2, i % 2 ? 1 : 2);
-        g.fillStyle(i % 2 ? 0x3a3632 : 0x77716a).fillRect(s.x + 6 + i * 2, s.y + 12 - Math.round(i * 0.2) + (i > 3 ? i - 3 : 0), 2, i % 2 ? 1 : 2);
-      }
-    }
+    // Chalk on his sarcophagus' flank, always under him (its sprites sort at 221 at most); the pall that hung there gone,
+    // the planks beside it laid in its place (texels of the room's own image). The three others emptied, their red wax
+    // seals broken, their chains cut.
+    scene.add.image(12, -0.5, 'crypt-albedo').setOrigin(0).setScale(0.5).setCrop(158, 439, 23, 18).setDepth(222); // (24 texels to the right)
+    scene.add.image(76, 218.5, chalk(scene)).setOrigin(0).setScale(0.5).setDepth(222);
+    const seals = scene.textures.get('crypt-seals'); // (tools/art/crypt-seals.gen.mjs: rendered in the crypt itself, over its albedo, under its light)
+    PATCHES.forEach(([sx, x, y, w, h, depth], n) => {
+      if (!seals.has(String(n))) seals.add(String(n), 0, sx, 0, w, h);
+      scene.add.image(x / 2, y / 2, 'crypt-seals', String(n)).setOrigin(0).setScale(0.5).setDepth(depth);
+    });
     // In the Dawn on foot (the floor its light falls on, dawn()), he burns and is thrown back the way he came; in his mist
     // he goes through (ending it inside, on).
     const [y0, y1] = CRYPT.ray, sky = runMask(Dawn.HOLY, Dawn.W, Dawn.H);
@@ -214,33 +229,52 @@ export function play(c: Ctx, beat: Beat) {
       S.posed = true;
       c.cut(true);
       hero.body!.checkCollision.none = true;
-      hero.setFrame('down-blink1').setAngle(-90).setFlipX(false).setDepth(CRYPT.lie.y);
-      const stake = scene.add.graphics().setDepth(CRYPT.lie.y + 3), sx = CRYPT.lie.x + 2, sy = CRYPT.lie.y - 2;
-      stake.fillStyle(0x1a1009).fillRect(sx - 1, sy - 13, 4, 13).fillStyle(0x4a3220).fillRect(sx, sy - 13, 1, 10).fillStyle(0x6e5a44).fillRect(sx - 1, sy - 14, 1, 2).fillRect(sx + 1, sy - 15, 1, 2).fillRect(sx + 2, sy - 14, 1, 1); // black, soft, splintered
-      ratAt({ x: sx + 7, y: sy + 2 });
+      hero.setDepth(CRYPT.lie.y);
+      scene.cameras.main.setZoom(2 * ZOOM); // close on him, until his lantern catches
+      Hero.pose(hero, 'wake-0', 0); // his images from here to his feet: grand-hero.gen.mjs, grand/wake.mjs
+      const sx = CRYPT.lie.x - 7, sy = CRYPT.lie.y - 14; // the stake at his chest; its head 11 px over it
+      ratAt({ x: sx + 6, y: sy });
       rat!.s.setDepth(CRYPT.lie.y + 4);
-      const gnaw = (time: number) => { if (S.beat === 'pieu' || S.beat === 'noir') { rat!.s.setFrame(String(Math.floor(time / 110) % 2)).setFlipX(true).setDepth(CRYPT.lie.y + 4); if (time % 900 < 20) Sfx.play(scene, 'chew', 0.2); } };
+      const gnaw = (time: number) => { if (S.beat === 'pieu' || S.beat === 'noir') { Rats.gnaw(rat!.s, Math.PI, time); rat!.s.setDepth(CRYPT.lie.y + 4); if (time % 900 < 20) Sfx.play(scene, 'chew', 0.2); } };
       update.push(gnaw);
       let label: Loot.Label | undefined;
-      lying = () => { // F: he tears the stake out, it crumbles; he rises (three images: on his hands, on his knees, standing)
+      const words = () => { Hero.pose(hero, 'wake-1', 0); label = Loot.label(scene, sx + 1, sy - 11, 'le pieu (F)'); label.near(true); }; // his eyes open
+      // F: his hand closes on the stake, he strains, tears it out; bowed over it, it crumbles in his hands; to the edge, to
+      // his feet, a hand to the wound; he lifts his dead lantern, it spits, catches, and the crypt comes back.
+      lying = () => {
         if (S.beat !== 'pieu') return;
         move('stake');
         label?.destroy();
-        Rats.motes(scene, sx, sy - 5, 16, [0x24170e, 0x3d2a1a, 0x5a4a3a], CRYPT.lie.y + 4, 6, 12);
-        stake.destroy();
-        Sfx.play(scene, 'crack', 200);
-        rat!.s.setPosition(CRYPT.lie.x + 20, CRYPT.rise.y + 2); // it leaps off
-        const r = CRYPT.rise;
-        [[0, 'down-death-2', 160], [160, 'down-death-1', 320], [340, 'down-death-0', 520], [560, 'down-idle0', 0]].forEach(([t, f, ms]) => at(t as number, () => {
-          hero.setAngle(0).setFrame(f as string);
-          hero.body!.reset(r.x, r.y);
-          if (!ms) {
-            [S.posed, hero.body!.checkCollision.none] = [false, false];
-            hero.setDepth(hero.y);
-          }
-        }));
-        const end = voice(LINES.stake, false, 700);
-        at(Math.min(end, 2600), () => { c.cut(false); ratTo(CRYPT.way[0], () => ratTo(CRYPT.way[1], () => ratTo(CRYPT.way[2]))); });
+        rat!.s.setData('high', CRYPT.lie.y + 4); // it leaps off, over the edge
+        Object.assign(rat!, { way: [{ x: CRYPT.lie.x + 24, y: CRYPT.lie.y + 21 }], alone: true, then: () => rat!.s.setData('high', undefined) });
+        const rot = (n: number, x: number, y: number) => Rats.motes(scene, x, y, n, [0x24170e, 0x3d2a1a, 0x5a4a3a], CRYPT.lie.y + 4, 7, 5);
+        const show = (ms: number, frame: string, lamp = 0, then?: () => void) => at(ms, () => { Hero.pose(hero, frame, lamp, ms >= 4400); then?.(); });
+        show(0, 'wake-2');
+        show(600, 'wake-3', 0, () => { rot(5, sx + 2, sy - 4); update.push((time) => void (hero.frame.name === 'wake-3' && hero.setX(CRYPT.lie.x + (Math.floor(time / 45) % 2) / 4))); }); // he shakes with it
+        show(1150, 'wake-4', 0, () => { hero.setX(CRYPT.lie.x); Sfx.play(scene, 'crack', 200); rot(18, sx + 2, sy - 6); });
+        show(1700, 'wake-5');
+        show(2700, 'wake-6', 0, () => rot(22, CRYPT.lie.x + 14, CRYPT.lie.y - 17)); // rotten through: dust
+        show(3400, 'wake-7');
+        show(4400, 'wake-8', 0, () => { hero.body!.reset(CRYPT.rise.x, CRYPT.rise.y); hero.setDepth(hero.y); });
+        show(5100, 'wake-9');
+        show(5500, 'down-lift-1', 0.35); // a spark, gone
+        show(5570, 'wake-9');
+        show(5800, 'down-lift-1', 0.3, () => { // it holds: its light grows, and the view draws back with it
+          const t0 = scene.time.now;
+          update.push((time) => {
+            const t = time - t0, k = Math.min(1, t / 1700);
+            if (k === 1 && scene.cameras.main.zoom === ZOOM) return;
+            hero.setData('lamp', Math.min(1, 0.3 + t / 900));
+            scene.cameras.main.setZoom(ZOOM * (2 - Phaser.Math.Easing.Sine.InOut(k)));
+          });
+        });
+        show(7100, 'down-lift-0', 1);
+        voice(LINES.stake, false, 1800);
+        at(7250, () => {
+          [S.posed, hero.body!.checkCollision.none] = [false, false];
+          c.cut(false);
+          ratTo(CRYPT.way[0], () => ratTo(CRYPT.way[1], () => ratTo(CRYPT.way[2])));
+        });
       };
       if (beat === 'noir') {
         const black = curtain(scene, 1);
@@ -248,9 +282,9 @@ export function play(c: Ctx, beat: Beat) {
         at(end, () => {
           move('captions');
           fade(black, 0, 2400);
-          at(2600, () => { label = Loot.label(scene, sx, sy - 14, 'le pieu (F)'); label.near(true); });
+          at(2600, words);
         });
-      } else at(500, () => { label = Loot.label(scene, sx, sy - 14, 'le pieu (F)'); label.near(true); });
+      } else at(500, words);
     } else { // re-formed after a death: standing at his sarcophagus, the rat waiting by it
       ratAt({ x: CRYPT.rise.x + 24, y: CRYPT.rise.y + 4 });
       if (beat === 'rat') ratTo(CRYPT.way[0], () => ratTo(CRYPT.way[1], () => ratTo(CRYPT.way[2])));
@@ -259,7 +293,7 @@ export function play(c: Ctx, beat: Beat) {
     // The ghoul at its meal (a vampire's body), back to the way in, hunched over it; until the ray, then the stairs.
     if (S.beat !== 'rai') {
       const m = CRYPT.meal;
-      scene.add.image(m.x, m.y, 'hero', 'side-idle0').setScale(0.5).setAngle(96).setTint(0x6a5458).setDepth(m.y - 6).setBlendMode(prelit(scene));
+      scene.add.image(m.x, m.y, 'hero', 'corpse').setScale(0.5).setDepth(m.y - 30).setBlendMode(prelit(scene));
       Enemy.bleed(scene, m.x, m.y, Math.PI / 2, 14, 1.6, 0.4);
       ghoul = c.place(CRYPT.ghoul, 'ghoul').setData({ feeding: true, turnAt: Infinity, facing: Phaser.Math.Angle.BetweenPoints(CRYPT.ghoul, m), spoils: SPOILS.ghoul });
     }
@@ -307,19 +341,27 @@ export function play(c: Ctx, beat: Beat) {
       if (S.beat !== 'cercueil' || dist(feet(), REFUGE.mine) > 34) return;
       move('lay');
       c.cut(true);
-      S.posed = true;
-      hero.body!.checkCollision.none = true;
-      hero.body!.reset(REFUGE.bed.x, REFUGE.bed.y);
-      hero.setFrame('down-blink1').setAngle(-90).setDepth(REFUGE.bed.y + 2);
-      at(600, () => fade(curtain(scene, 0), 1, 1600));
-      at(2400, () => hud.title(LINES.title, { ms: 4200, size: 72, mid: true }));
-      at(6800, () => finish(scene));
+      S.posed = true; // his lantern dies in his hand; he lies, it on his chest; his eyes shut; the dark
+      const t0 = scene.time.now;
+      update.push((time) => void (hero.getData('lamp') && hero.setData('lamp', Math.max(0, 1 - (time - t0) / 450))));
+      hero.setData('lamp', 1);
+      at(550, () => {
+        hero.body!.checkCollision.none = true;
+        hero.body!.reset(REFUGE.bed.x, REFUGE.bed.y);
+        hero.setDepth(REFUGE.bed.y + 2);
+        Hero.pose(hero, 'bed-0', 0);
+      });
+      at(1900, () => Hero.pose(hero, 'bed-1', 0));
+      at(1300, () => { const z0 = scene.time.now; update.push((time) => void scene.cameras.main.setZoom(ZOOM * (1 + Phaser.Math.Easing.Sine.InOut(Math.min(1, (time - z0) / 2500))))); }); // the view closes in on him, as it opened
+      at(2200, () => fade(curtain(scene, 0), 1, 1600));
+      at(4000, () => hud.title(LINES.title, { ms: 4200, size: 72, mid: true }));
+      at(8400, () => finish(scene));
     };
   }
   fDown = () => lying?.();
 
   return {
-    get beat() { return S.beat; }, get posed() { return S.posed; }, get ronge() { return S.ronge; },
+    get beat() { return S.beat; }, get calm() { return CALM.includes(S.beat); }, get posed() { return S.posed; }, get ronge() { return S.ronge; },
     update(time: number, delta: number) { stepRat(time, delta); for (const u of update) u(time, delta); },
     /** A foe killed: the ghoul (the rat back, to the ray), the crossbowman. */
     killed(e: Sprite) {

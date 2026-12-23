@@ -30,6 +30,9 @@ export const POSES = {
   },
 };
 
+/** `pose`, beyond a POSES entry (the poses of tools/art/grand/wake.mjs): `shut`, the eyes closed; `out`, the lantern dead
+ *  (`noLantern`: not on him); `coatCut`, the coat ends at that standing height (its skirts laid apart, or none); `wear`,
+ *  other colours than his (C below). */
 export function hero(pose = 'idle') {
   const P = typeof pose === 'string' ? POSES[pose] : pose;
   const parts = [];
@@ -38,7 +41,8 @@ export function hero(pose = 'idle') {
 
   // ---- head (skull-like: cheek hollows, sockets, brow) ----
   const H = P.head, t = P.tilt, cw = Math.cos(P.yaw ?? 0), sw0 = Math.sin(P.yaw ?? 0); // tilt: chin forward/down; yaw: the head turned (> 0 to his left)
-  const hp = (x, y, z) => { const y1 = y * Math.cos(t) + z * Math.sin(t); return [H[0] + x * cw + y1 * sw0, H[1] + y1 * cw - x * sw0, H[2] + z * Math.cos(t) - y * Math.sin(t)]; };
+  const cr = Math.cos(P.loll ?? 0), sr = Math.sin(P.loll ?? 0); // loll: the head fallen sideways (> 0: onto his left shoulder)
+  const hp = (x0, y, z0) => { const x = x0 * cr + z0 * sr, z = z0 * cr - x0 * sr, y1 = y * Math.cos(t) + z * Math.sin(t); return [H[0] + x * cw + y1 * sw0, H[1] + y1 * cw - x * sw0, H[2] + z * Math.cos(t) - y * Math.sin(t)]; };
   const headBox = [H[0] - 8, H[1] - 9, H[2] - 11, H[0] + 8, H[1] + 9, H[2] + 9];
   const hb = { box: headBox };
   el(hp(0, -0.6, 1.2), [4.1, 5.1, 5.4], M.SKIN, 0, hb);                 // cranium
@@ -63,7 +67,7 @@ export function hero(pose = 'idle') {
   parts.push({
     m: M.HAIR, k: 0.5, box: [H[0] - 10, H[1] - 11, H[2] - 24, H[0] + 10, H[1] + 9, H[2] + 9], f: (x, y, z) => {
       const qx0 = x - H[0], qy0 = y - H[1], qz = z - H[2], qx = qx0 * cw - qy0 * sw0, qy = qx0 * sw0 + qy0 * cw;
-      let X = qx, Y = qy * ct - qz * st; const Z = qy * st + qz * ct; // head-local
+      const Zt = qy * st + qz * ct; let X = qx * cr - Zt * sr, Y = qy * ct - qz * st; const Z = Zt * cr + qx * sr; // head-local
       let d = sdEll(X, Y, Z, 0, -1.0, 1.5, 4.75, 5.9, 5.9);
       d += 0.16 * Math.abs(Math.sin(Math.atan2(X, Z + 2) * 11 + vn(X, Y * 0.5, 6) * 2)) + 0.35 * Math.exp(-X * X * 2) * clamp(Z - 3);
       const hl = 1.7 + 0.16 * X * X;
@@ -133,15 +137,15 @@ export function hero(pose = 'idle') {
   const sw = P.lanSway ?? [0, 0];
   const lan = P.lanternHand ? add(P.Kl_, [0.2 + sw[0], 0.6 + sw[1], -9.5]) : add(P.pelvis, [8.8, 3.5, -6.5]); // lantern centre
   P._lantern = lan;
-  if (P.lanternHand) rc(add(P.Kl_, [0, -0.3, -0.4]), add(lan, [0, 0, 4.4]), 0.3, 0.3, M.CHAIN, 0);
+  if (P.noLantern) { /* on the ground, or nowhere */ } else if (P.lanternHand) rc(add(P.Kl_, [0, -0.3, -0.4]), add(lan, [0, 0, 4.4]), 0.3, 0.3, M.CHAIN, 0);
   else rc(add(belt, [5.0, 3.0, -0.5]), add(lan, [0, 0, 3.4]), 0.35, 0.35, M.CHAIN, 0);
-  parts.push({ m: M.IRON, k: 0.2, f: (x, y, z) => { // cage frame: box with windows carved
+  if (!P.noLantern) parts.push({ m: M.IRON, k: 0.2, f: (x, y, z) => { // cage frame: box with windows carved
     const b = sdBox(x, y, z, lan[0], lan[1], lan[2], 2.1, 2.1, 3.0, 0.3);
     const win = Math.min(sdBox(x, y, z, lan[0], lan[1], lan[2], 3.5, 1.4, 2.2), sdBox(x, y, z, lan[0], lan[1], lan[2], 1.4, 3.5, 2.2));
     const cap = sdRC(x, y, z, add(lan, [0, 0, 2.9]), add(lan, [0, 0, 4.6]), 2.2, 0.6);
     return Math.min(Math.max(b, -win), cap);
   } });
-  parts.push({ m: M.GLASS, k: 0, f: (x, y, z) => sdEll(x, y, z, lan[0], lan[1], lan[2] - 0.2, 1.6, 1.6, 2.3) });
+  if (!P.noLantern) parts.push({ m: M.GLASS, k: 0, f: (x, y, z) => sdEll(x, y, z, lan[0], lan[1], lan[2] - 0.2, 1.6, 1.6, 2.3) });
 
   // ---- long coat ----
   const lean = sub(P.neck, P.pelvis);
@@ -172,6 +176,7 @@ export function hero(pose = 'idle') {
       const hem = 12 + h2(strip, 3, 7) * 6 + (h2(strip, 5, 7) < 0.25 ? -5 : 0) + vn(phi * 20, 0, 5) * 2.0 - flare * 4;
       d = Math.max(d, hem - z);
       d = Math.max(d, z - 82.5);
+      if (P.coatCut) d = Math.max(d, P.coatCut - z);
       return d * 0.8;
     },
   });
@@ -199,12 +204,13 @@ export function hero(pose = 'idle') {
 }
 
 // ---------- materials ----------
-const C = {
+export const COLOURS = {
   skin: L('#cfcab6'), skinD: L('#9a9580'), vein: L('#6e7470'), blood: L('#5e0710'), bloodD: L('#350608'), bloodF: L('#7e0c12'),
   coat: L('#222020'), coatW: L('#36302c'), coatMud: L('#2c2418'), lining: L('#4c2a5a'), shirt: L('#3e372e'), shirtD: L('#2a251f'),
   pants: L('#2c2925'), boot: L('#3d2c1f'), bootW: L('#5a4430'), belt: L('#3c2819'), iron: L('#3a3632'), rust: L('#5a3420'), hair: L('#121014'), claw: L('#4a4031'), bone: L('#d8cdb0'),
 };
 function heroMat(P) {
+  const C = { ...COLOURS, ...P.wear };
   return (m, x, y, z, nx, ny, nz) => {
     const n = fbm3(x * 0.6, y * 0.6, z * 0.6, 3, 11);
     switch (m) {
@@ -212,7 +218,7 @@ function heroMat(P) {
         let c = mix(C.skin, C.skinD, clamp(n * 1.4 - 0.3));
         if (vn3(x * 1.3, y * 1.3, z * 0.5, 21) > 0.72) c = mix(c, C.vein, 0.35);
         // eyes: dim red embers in the sockets
-        for (const e of P._eyes) { const d = Math.hypot(x - e[0], y - e[1], z - e[2]); if (d < 0.95) return { alb: [0.05, 0, 0], emi: [1.1, 0.06, 0.03], noAO: true, wrap: 0 }; }
+        if (!P.shut) for (const e of P._eyes) { const d = Math.hypot(x - e[0], y - e[1], z - e[2]); if (d < 0.95) return { alb: [0.05, 0, 0], emi: [1.1, 0.06, 0.03], noAO: true, wrap: 0 }; }
         // mouth, fangs and blood running from it
         const mo = P._mouth, dx = x - mo[0], dz = z - mo[2];
         if (y > mo[1] - 2.2 && Math.abs(dx) < 1.5 && Math.abs(dz) < 0.45) return { alb: C.bloodD, spec: 0.2, gloss: 40 };
@@ -263,7 +269,8 @@ function heroMat(P) {
         return { alb: r ? mix(C.claw, C.blood, 0.45) : C.claw, spec: 0.9, gloss: 70, ...(g ? { emi: [0.9 * g, 0.03 * g, 0.03 * g], noAO: true } : {}) };
       }
       case M.SMEAR: { const k = clamp((P._sm.t0 - Math.atan2(z - P._sm.C0[2], y - P._sm.C0[1])) / (P._sm.t0 - P._sm.t1)); return { alb: [0, 0, 0], emi: [0.3 * k * k + 0.012, 0.012 * k * k, 0.008 * k], noAO: true, noShadow: true, rim: 0 }; }
-      case M.GLASS: return { alb: [0.3, 0.3, 0.1], emi: [1.6, 1.45, 0.45], noAO: true, noShadow: true };
+      case M.GLASS: if (P.out) return { alb: [0.05, 0.055, 0.04], spec: 0.9, gloss: 60 };
+        return { alb: [0.3, 0.3, 0.1], emi: [1.6, 1.45, 0.45], noAO: true, noShadow: true };
     }
     return { alb: [1, 0, 1] };
   };

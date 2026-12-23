@@ -224,16 +224,22 @@ class Dark extends Phaser.Filters.Controller {
   constructor(camera: Phaser.Cameras.Scene2D.Camera, look: Look) { super(camera, 'FilterDark'); this.look = look; }
 }
 
+/** What the camera really shows, room px: its shake moves the picture but not its worldView, and the light must follow. */
+function shown(camera: Phaser.Cameras.Scene2D.Camera) {
+  const v = camera.worldView, s = camera.shakeEffect as unknown as { isRunning: boolean; _offsetX: number; _offsetY: number };
+  return s.isRunning ? new Phaser.Geom.Rectangle(v.x - s._offsetX, v.y - s._offsetY, v.width, v.height) : v;
+}
+
 class DarkNode extends Phaser.Renderer.WebGL.RenderNodes.BaseFilterShader {
   constructor(manager: Phaser.Renderer.WebGL.RenderNodes.RenderNodeManager) { super('FilterDark', manager, undefined, FRAG); }
   setupTextures(c: Dark, textures: Phaser.Renderer.WebGL.Wrappers.WebGLTextureWrapper[]) {
-    if (c.quads) { const q = c.quads(c.camera.worldView); c.quad = q.quad; c.lights = q.keys.map(c.tex); }
+    if (c.quads) { const q = c.quads(shown(c.camera)); c.quad = q.quad; c.lights = q.keys.map(c.tex); }
     c.lights.forEach((t, i) => (textures[1 + i] = t));
     textures[5] = c.lut;
     textures[6] = c.albedo;
   }
   setupUniforms(c: Dark) {
-    const pm = this.programManager, v = c.camera.worldView;
+    const pm = this.programManager, v = shown(c.camera);
     for (let i = 0; i < 4; i++) pm.setUniform(`uLight${i}`, 1 + i);
     pm.setUniform('uLut', 5);
     pm.setUniform('uAlbedo', 6);
@@ -357,8 +363,9 @@ export function light(scene: Phaser.Scene, hero: Sprite, enemies: Phaser.Physics
   const over = scene.cameras.add(0, 0, scene.scale.width, scene.scale.height).setName('dark-over');
   const pre = over.preRender.bind(over);
   over.preRender = () => {
+    const v = shown(main);
     // Origin 0: what is pinned to the screen (scroll factor 0: cards, flashes) lands at its place times the zoom.
-    over.setOrigin(0).setZoom(main.zoom).setScroll(main.worldView.x, main.worldView.y).setSize(main.width, main.height).setAlpha(Math.max(1e-3, main.alpha * (1 - (main.fadeEffect as unknown as { alpha: number }).alpha))); // dimmed with it (the pause); never 0: Phaser stops calling preRender on a camera at 0, it would stay hidden after a full fade
+    over.setOrigin(0).setZoom(main.zoom).setScroll(v.x, v.y).setSize(main.width, main.height).setAlpha(Math.max(1e-3, main.alpha * (1 - (main.fadeEffect as unknown as { alpha: number }).alpha))); // dimmed with it (the pause); never 0: Phaser stops calling preRender on a camera at 0, it would stay hidden after a full fade
     pre();
   };
   const sort = () => { // every object to one of the two (the HUD's own camera keeps its own)
@@ -380,6 +387,7 @@ export function light(scene: Phaser.Scene, hero: Sprite, enemies: Phaser.Physics
     // The lantern glass in his hand, wherever this frame of his sheet has it (hero.ts).
     const [ax, ay] = (hero.frame.customData as { lamp: [number, number] }).lamp, tl = hero.getTopLeft();
     const lx = Math.round(tl.x! + (hero.flipX ? hero.frame.width - ax : ax) * hero.scaleX), ly = Math.round(tl.y! + ay * hero.scaleY), feet = hero.body!.bottom;
+    const lit = hero.visible ? (hero.getData('lamp') as number | undefined) ?? 1 : 0; // his lantern: dead, catching (hero.ts pose())
     // Eyes over the dark: each sprite's own eye pixels (its sheet's '*' frames), placed like it.
     for (const s of [hero, ...(enemies.getChildren() as Sprite[])]) {
       const fr = `${s.frame.name.replace('!', '')}*`;
@@ -410,8 +418,8 @@ export function light(scene: Phaser.Scene, hero: Sprite, enemies: Phaser.Physics
       f.frame = (f.frame + 1) % 97;
     }
     f.torch = torch * (look.torch ?? 1);
-    f.lamp = [lx, feet + 1, feet - ly, hero.visible ? look.lamp[0] * lamp0 : 0];
-    f.glass = [lx, ly, hero.visible ? lamp0 : 0];
+    f.lamp = [lx, feet + 1, feet - ly, look.lamp[0] * lamp0 * lit];
+    f.glass = [lx, ly, lamp0 * lit];
     f.night = [hero.x, feet, 90, look.night];
     f.order = lanterns().filter((l) => l.lit).slice(0, 4).map((l): V4 => [l.x, l.y, l.I ?? 1.8, l.h ?? 0]);
     sort();

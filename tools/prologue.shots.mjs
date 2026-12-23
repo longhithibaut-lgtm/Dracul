@@ -97,9 +97,11 @@ check(await until(`window.S().prologue?.beat === 'pieu'`, 12000), 'the three cap
 await play(3000);
 await shot('pieu');
 await press('KeyF');
-await play(350);
+await play(1250);
 await shot('pieu-arrache');
-await play(1200);
+await play(1100);
+await shot('assis');
+await play(4300);
 await shot('debout');
 check((await state()).beat === 'rat', 'F tears the stake out: he rises');
 // ---- 3. Le rat ----
@@ -189,14 +191,14 @@ check((await run(() => JSON.parse(localStorage.getItem('dracul.save')).banked)) 
 // ---- 8. Les quatre cercueils ----
 const R = await run(() => import('/src/prologue.data.ts').then((m) => m.REFUGE));
 for (const i of [1, 3, 2, 0]) { const p = R.coffins[i]; await walk(p.x, p.y, 10, 15000); await play(500); if (i === 1 || i === 0) await shot(`cercueil-${i}`); } // the Rat's last: its sign in view
-if (await until(`window.S().children.list.some((o) => o.texture?.key === 'rat' && o.getData('high'))`, 15000)) await shot('rat-signe'); // up on the Rat's coffin
+if (await until(`window.S().children.list.some((o) => o.texture?.key === 'rat' && o.getData('high'))`, 15000)) { await play(500); check(await run(() => window.S().children.list.some((o) => o.texture?.key === 'rat' && /-sit/.test(o.frame.name))), 'the rat sat up on the Rat\'s coffin'); await shot('rat-signe'); }
 check(await until(`window.S().prologue.beat === 'cercueil'`, 15000), 'the four coffins, the nobles, the rat gone');
 await shot('rat-parti');
 await walk(R.mine.x, R.mine.y, 6, 10000);
 await press('KeyF');
-await play(700);
+await play(1500);
 await shot('couche');
-await play(2600);
+await play(3200);
 await shot('dracul');
 check(await until(`window.S().layout === 'refuge' && !window.S().prologue && window.S().sys.isActive()`, 8000), 'the title, then the refuge: the save begins');
 check(await run(() => JSON.parse(localStorage.getItem('dracul.save')).prologue === true), 'saved: prologue done');

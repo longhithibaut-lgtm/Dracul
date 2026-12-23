@@ -37,7 +37,10 @@ le coup chargé (il ramène la griffe en arrière puis se cabre, griffe haute, s
 coup lâché, l'attaque dans l'ombre (une détente basse, le manteau ouvert comme des ailes, la doublure violette dehors),
 la riposte (enfoncée au ventre, arrachée vers le haut). Mouvement secondaire cuit par image : le manteau, la lanterne et
 les cheveux traînent et se balancent (marche, demi-tour pivoté, départ penché, arrivée accroupie hors de la brume) ;
-sac plein, il marche voûté, la tête basse. Dans le noir : ses yeux brûlent par-dessus l'ombre (plus fort quand il guette
+sac plein, il marche voûté, la tête basse. Allongé, assis, il a ses propres images, jamais son sprite debout couché
+(`tools/art/grand/wake.mjs`) : le corps à plat sur la pierre, le visage vers la caméra, les cheveux défaits, le manteau
+ouvert sous lui, doublure violette dehors et tombant sur le flanc ; sa lanterne y est éteinte. Un mort se lit d'abord
+comme un corps : membres écartés, étoffe sous lui, une seule tache de sang. Dans le noir : ses yeux brûlent par-dessus l'ombre (plus fort quand il guette
 ou charge), griffes de corne qui prennent le liseré froid ; ses pas soulèvent la poussière des tombes ou éclaboussent le
 sang au sol. La Nourrice des goules, gardienne des catacombes, « la Matrice »
 (`docs/maquettes/boss-nourrice-B-matrice.png`), rendue hors ligne depuis le modèle de la maquette (`tools/art/matrice.gen.mjs`) :
@@ -53,7 +56,10 @@ comme les ennemis) : trois vues (profil, face, dos ; miroir pour la gauche) et u
 à l'échelle des ennemis (environ trois fois la hauteur du héros) ; ses goules accrochées sont des calques à part, qui
 tombent une à une ; ce qui la lit dans le noir : le sceau d'or sur son dos (une lumière de `dark.ts` qui s'avive quand
 elle se prépare), ses yeux, les maillons de ses laisses, sa peau cendrée. Vesna la Grise : le modèle de la maquette du
-refuge (`tools/art/maquettes/hub3/chiefs3.mjs`), ses rats sur elle, rendue comme le Rongé (`tools/art/vesna.gen.mjs`).
+refuge (`tools/art/maquettes/hub3/chiefs3.mjs`), ses rats sur elle, rendue comme le Rongé (`tools/art/vesna.gen.mjs`). Le rat (`tools/art/rat.gen.mjs`, un seul dessin
+pour le guide du prologue, ceux des Dons, des zones, du refuge et de la Nuée) : rat d'égout maigre et gris, poil mouillé, queue et pattes
+nues rosâtres, un œil qui prend la lumière (un seul pixel clair) ; il se repère à sa silhouette, son mouvement et cet œil,
+jamais à sa clarté ; il galope (la queue traîne), attend en regardant par-dessus son épaule, se dresse pour flairer, ronge.
 
 **Lieux** : le refuge validé (`docs/maquettes/refuge-*.png`, `refuge2-*.png`, plan dans `docs/lore.md`) ; la crypte (`tools/art/rooms/crypt.mjs`) : dalles crasseuses, médaillons gravés sous deux rais
 de lune, cercueils moisis sur leurs socles, piliers à torche, braseros, bougies, ossuaire, os et vieux sang ; dans le prologue seulement, sa voûte fendue
@@ -65,7 +71,7 @@ ombres froides nettes, plus clair que les cryptes ; le soleil y est le danger, l
 (`tools/art/rooms/nave.mjs`) : tapis rouge pourri entre deux rangées de piliers brisés, rosaces sous la lune ;
 l'ossuaire effondré (`ossuary.mjs`) : sol tombé dans le noir (parois à pic), tas d'os et de crânes ; la chapelle aux
 vitraux (`chapel.mjs`) : l'Aube entre basse par les vitraux du mur ouest, rais dorés dans la poussière et vitraux
-plombés posés au sol, qui brûlent ; bancs, autel à soleil doré, bénitier. Les matières de ces intérieurs (2026-11-04, `crypts.mjs`) : chaque dalle usée à sa façon (piquée, épaufrée aux arêtes, parfois fendue ou enfoncée de travers), humidité en larges plaques mates (l'eau noire stagne dans les dalles enfoncées), mousse dans les joints humides, salpêtre au pied des murs, l'allée des pas plus claire et polie (de l'escalier aux deux grilles), gravier, paille, chiffons, crottes de rat, cire coulée au pied des bougies ; murs : coulures d'humidité du haut, arêtes écornées, fissures, mousse et salpêtre en bas ; un drap mortuaire jeté de travers sur les cercueils fermés, le linceul tiré hors des ouverts jusqu'au sol, des bougies collées sur les moignons de piliers (leur cire coulée sur la face), des chaînes à menottes aux pans nus du mur du fond, des urnes, crânes et bougies sur le haut des murs bas ; les feux plus chauds (bougies ambre, braises orange), leurs flaques plus larges. Pas de reflet blanc net au sol : il tombe dans le vert maladif de la palette. Le cloître : herbe et mousse dans les joints des dalles des galeries, dalles piquées, épaufrées, usées au milieu. La nécropole (`tools/art/rooms/necropolis.mjs`,
+plombés posés au sol, qui brûlent ; bancs, autel à soleil doré, bénitier. Les matières de ces intérieurs (2026-11-04, `crypts.mjs`) : chaque dalle usée à sa façon (piquée, épaufrée aux arêtes, parfois fendue ou enfoncée de travers), humidité en larges plaques mates (l'eau noire stagne dans les dalles enfoncées), mousse dans les joints humides, salpêtre au pied des murs, l'allée des pas plus claire et polie (de l'escalier aux deux grilles), gravier, paille, chiffons, crottes de rat, cire coulée au pied des bougies ; murs : coulures d'humidité du haut, arêtes écornées, fissures, mousse et salpêtre en bas ; un drap mortuaire jeté de travers sur les cercueils fermés, le linceul tiré hors des ouverts jusqu'au sol, des bougies collées sur les moignons de piliers (leur cire coulée sur la face), des chaînes à menottes aux pans nus du mur du fond, des urnes, crânes et bougies sur le haut des murs bas ; les feux plus chauds (bougies ambre, braises orange), leurs flaques plus larges. Au prologue seulement (`tools/art/crypt-seals.gen.mjs`), sur les trois sarcophages vidés : le sceau de cire rouge sombre de l'Ordre (son soleil frappé dedans) brisé en deux, ses coulures sur le bois, les chaînes coupées qui pendent ou traînent au sol, rendus dans la crypte même. Pas de reflet blanc net au sol : il tombe dans le vert maladif de la palette. Le cloître : herbe et mousse dans les joints des dalles des galeries, dalles piquées, épaufrées, usées au milieu. La nécropole (`tools/art/rooms/necropolis.mjs`,
 première zone ouverte, cuite par morceaux d'un écran) : caverne sous une voûte jamais vue, falaise nord, gouffre, terre
 sombre semée d'os, allées de gravier, champs de croix et de stèles sur leurs buttes, mausolées, murs d'ossements au
 sommet de crânes entassés, moignons de colonnes de roche, flaques de lune par les fissures de la voûte (froides, qui

@@ -17,6 +17,7 @@ import { writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { camera, render, post, writePNG, project, L, h2 } from './grand/lib.mjs';
 import { hero, POSES } from './grand/hero.mjs';
+import { WAKE } from './grand/wake.mjs';
 
 const FW = 120, FH = 120, CX = FW / 2, SOLE = 102; // soles' contact line (sheet rows), the body's centre column
 const cam = camera(38 * Math.PI / 180);
@@ -58,7 +59,7 @@ const I = POSES.idle;
 // lowered by `drop` and moved by `at`; the head turned by `yaw`; each hand put at a point (r / l: [wrist, elbow pole, hand direction]), else carried as at idle;
 // ankles at `feet` ([x, y, lift, toe pitch], right then left), else idle's; the coat's flare, swing back and sideways,
 // `wing` (its skirts thrown open like wings, the violet lining out); `hair`, the curtain swung [to his left, ahead];
-// `glow`, the claw hand's claws smouldering (the charge).
+// `glow`, the claw hand's claws smouldering (the charge); `knee`, the way the knees bend (forward).
 // A step may override any of these for one view (`up: {...}`).
 function rig(o, what) {
   const p0 = I.pelvis, pel = add(p0, [...(o.at ?? [0, 0]), -(o.drop ?? 0)]);
@@ -74,7 +75,7 @@ function rig(o, what) {
   for (const [s, x, f] of [['r', -1, o.feet?.[0]], ['l', 1, o.feet?.[1]]]) {
     const [fx, fy, lift = 0, p = 0] = f ?? [x * 4, -0.6], A = [fx, fy, 5 + lift], H = add(pel, rotZ([x * 3.5, 0, -1.5], (o.turn ?? 0) * 0.5));
     const ty = 6.8 * Math.cos(p) + 3.8 * Math.sin(p), tz = 6.8 * Math.sin(p) - 3.8 * Math.cos(p);
-    Object.assign(P, { [`H${s}`]: H, [`K${s}`]: ik(H, A, 22.6, 22.5, [x * 0.15, 1, 0], `${what} ${s} leg`)[0],[`A${s}`]: A, [`T${s}`]: [A[0] + x * 0.8, A[1] + ty, Math.max(1.2, A[2] + tz)] });
+    Object.assign(P, { [`H${s}`]: H, [`K${s}`]: ik(H, A, 22.6, 22.5, o.knee ?? [x * 0.15, 1, 0], `${what} ${s} leg`)[0],[`A${s}`]: A, [`T${s}`]: [A[0] + x * 0.8, A[1] + ty, Math.max(1.2, A[2] + tz)] });
   }
   return P;
 }
@@ -322,9 +323,14 @@ const ONLY = process.env.ONLY?.split(',');
 const NAMES = [['idle', 2], ...Object.entries(WALKS).map(([n, w]) => [n, w.n]), ['halt', 1], ['breath', 1], ...Object.entries(ACTS).map(([n, a]) => [n, a.length])].filter(([n]) => !ONLY || ONLY.includes(n));
 const CELLS = Object.keys(VIEWS).flatMap((view) => NAMES.flatMap(([name, n]) => Array.from({ length: n }, (_, k) => [view, name, k])))
   .filter(([view, name, k]) => ACTS[name]?.[k].views?.includes(view) ?? true); // a step drawn for some views only
-const COLS = Math.ceil(CELLS.length / (4 * Object.keys(VIEWS).length)); // four rows per view: the sheet stays under 4096 px wide
+const COLS = Math.ceil(CELLS.length / (4 * Object.keys(VIEWS).length)) || 6; // four rows per view: the sheet stays under 4096 px wide
+CELLS.push(...WAKE.filter(([name]) => !ONLY || ONLY.includes(name.split('-')[0])).map(([name, make]) => [name, make])); // after them, each its own scene (grand/wake.mjs)
 
 function scene(view, name, k) {
+  if (typeof name === 'function') {
+    const { objects, row, lights, lamp, eyes } = name(rig, ACTS), at = (p) => project(cam, ...p, -row);
+    return { sc: { W: FW, H: FH, cam, off: -row, objects, lights, env: null, ambient: L('#1a1c1e').map((v) => v * 0.6) }, lamp: at(lamp), eyes: eyes.map(at) };
+  }
   const yaw = VIEWS[view], h = hero(pose(name, k, view)), c = Math.cos(yaw), s = Math.sin(yaw), l = h.P._lantern;
   const lan = [CX + c * l[0] - s * l[1], s * l[0] + c * l[1], l[2]];
   const lights = [
@@ -339,7 +345,7 @@ function scene(view, name, k) {
 }
 
 if (isMainThread) {
-  for (const [view, name, k] of CELLS) pose(name, k, view); // warns of a hand or foot out of reach
+  for (const [view, name, k] of CELLS) if (k !== undefined) pose(name, k, view); // warns of a hand or foot out of reach
   const t0 = Date.now(), N = Math.min(availableParallelism(), 8);
   const done = await Promise.all(Array.from({ length: N }, (_, w) => new Promise((res, rej) => {
     const wk = new Worker(new URL(import.meta.url), { workerData: { w, N } });
@@ -355,6 +361,7 @@ if (isMainThread) {
     // The game's frame names (Hero.show): idle and blink 0-3 on the two breaths, run0-7, back0-5, strafer0-5,
     // strafel0-5, halt0, dash0-2, the steps of the others as <action>-<step> (breath-0 too).
     if (name === 'idle') for (const n of [`idle${2 * k}`, `idle${2 * k + 1}`, `blink${2 * k}`, `blink${2 * k + 1}`]) frames[`${view}-${n}`] = at;
+    else if (k === undefined) frames[view] = at;
     else frames[`${view}-${name}${WALKS[name] || name === 'dash' || name === 'halt' ? '' : '-'}${k}`] = at;
   }
   if (ONLY) { // on grey, to see the silhouettes

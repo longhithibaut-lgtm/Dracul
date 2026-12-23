@@ -29,6 +29,7 @@ export type Hud = {
   threats(enemies: { x: number; y: number }[]): void; // room px on the view; off it, a pip points at each
   boss(name: string | undefined, hp?: number, max?: number): void; // a guardian's cord at the top; undefined: none
   say(who: string, text: string, ms: number): void; // a line spoken, under the middle of the screen, `ms` long
+  bare(on: boolean): void; // the words alone (a scene plays): the life, the blood and the powers fade out
 };
 
 // The mockup's colours as its renderer shows them (tone-mapped, snapped to the palette).
@@ -163,6 +164,7 @@ export function create(scene: Phaser.Scene): Hud {
   const scrimL = scene.add.image(0, 0, soft(scene, 330, 140, 0.6, 90, 105, 160, 80)).setOrigin(0);
   const scrimR = scene.add.image(0, 0, soft(scene, 200, 120, 0.6, 130, 88, 120, 60)).setOrigin(0);
   const low = blank().setAlpha(0), lowNum = blank();
+  veins(scene, cam.width, cam.height); // drawn now (40 ms), not at the first blow
   const halo = img('halo'), heart = img('heart40'), vein = img('vein24'), space = img('space');
   const pouch = img('pouch0'), gain = blank(), basin = blank();
   const slots = Array.from({ length: 9 }, () => ({ icon: blank().setScale(2), mark: blank(), rare: scene.add.rectangle(0, 0, 10, 2, 0).setOrigin(0).setVisible(false) }));
@@ -172,6 +174,7 @@ export function create(scene: Phaser.Scene): Hud {
   const titleScrim = blank(), titleSmear = blank(), titleText = blank();
   const band = scene.add.rectangle(0, 0, 1, 1, 0x000000, 0.6).setOrigin(0).setVisible(false), lineRows = Array.from({ length: 5 }, blank);
   const pips = scene.add.graphics();
+  const gauges = scene.add.layer([scrimL, scrimR, low, lowNum, halo, heart, vein, space, pouch, gain, basin, ...slots.flatMap((o) => [o.icon, o.mark, o.rare]), strip, ...brands, mice, keyE, keyR, pips]).setDepth(-0.5); // under the words
   scene.cameras.main.ignore(scene.children.list.filter((o) => !before.has(o)));
   // Every object made after this is the world's: the HUD camera ignores it.
   const ignoreNew = (o: Phaser.GameObjects.GameObject) => cam.ignore(o);
@@ -185,7 +188,7 @@ export function create(scene: Phaser.Scene): Hud {
   let items: readonly Item[] | undefined, size = 0, itemAt = -1e9;
   let titleAt = -1e9, titleMs: number = T.expedition.titleMs, titleY = 40, lineEnd = -1e9, lowKey = '';
   let boss: { hp: number; max: number; hitAt: number; shown: number } | undefined;
-  let threats: { x: number; y: number }[] = [];
+  let threats: { x: number; y: number }[] = [], hidden: boolean | undefined;
 
   // An alpha eased toward `to` (fades, never pops).
   const ease = (o: { alpha: number; setAlpha(a: number): unknown }, to: number, k = 0.12) => o.setAlpha(o.alpha + (to - o.alpha) * k);
@@ -197,20 +200,21 @@ export function create(scene: Phaser.Scene): Hud {
     const br = (o: Phaser.GameObjects.Image, x: number, y: number) => o.setPosition(W - MW + x, H - MH + y);
     const at = (o: Phaser.GameObjects.Image, f: string, put = bl) => put(o, FRAMES[f][4], FRAMES[f][5]);
 
+    ease(gauges, hidden ? 0 : 1, 0.08);
     // Life: the heart, on the beat (lub-dub) swollen a pixel, its halo breathing; faster and the veins in when low.
-    const f = hp / max, lowK = clamp((LOW - f) / (LOW * 2 / 3)), period = f <= LOW ? 620 : 1100, beat = now % period;
+    const f = hp / max, lowK = clamp((LOW - f) / (LOW * 2 / 3)), struck = clamp(1 - (now - hitAt) / 380), period = f <= LOW ? 620 : 1100, beat = now % period;
     const step = frameOf(f, STEPS.heart), up = beat < 110 || (beat > 190 && beat < 270), shake = now - hitAt < 160 ? [2, -2, 1, -1][Math.floor((now - hitAt) / 40)] : 0;
     heart.setFrame(`${up ? 'beat' : 'heart'}${step}`);
     at(heart, `heart${step}`);
     heart.x += shake;
     at(halo, 'halo');
     halo.setAlpha((f <= LOW ? 0.57 : 1) * (0.55 + 0.45 * (up ? 1 : 0)) + (now - healAt < 300 ? 0.5 : 0));
-    if (lowK > 0) {
+    if (lowK > 0 || struck > 0) { // and a blow brings them in a moment, whatever is left
       const key = veins(scene, W, H);
       if (key !== lowKey) low.setTexture((lowKey = key)).setVisible(true);
       low.setPosition(0, 0);
     }
-    low.setAlpha(lowK * (0.85 + 0.15 * (up ? 1 : 0)));
+    low.setAlpha(Math.max(lowK * (0.85 + 0.15 * (up ? 1 : 0)), struck));
     lowNum.setVisible(f <= LOW && hp > 0);
     bl(lowNum, 56, 456);
 
@@ -352,6 +356,10 @@ export function create(scene: Phaser.Scene): Hud {
       titleText.setTexture(words(scene, [t], o.size ?? 30, BONE, 0.85));
       titleSmear.setTexture(smear(scene, titleText.width - 2));
       titleScrim.setTexture(soft(scene, titleText.width + 120, 100, 0.45, (titleText.width + 120) / 2, 46, titleText.width / 2 + 70, 40));
+    },
+    bare(on) {
+      if (hidden === undefined) gauges.setAlpha(on ? 0 : 1); // no fade as the room opens
+      hidden = on;
     },
     threats(list) {
       threats = list;
