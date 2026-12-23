@@ -37,7 +37,10 @@ le coup chargé (il ramène la griffe en arrière puis se cabre, griffe haute, s
 coup lâché, l'attaque dans l'ombre (une détente basse, le manteau ouvert comme des ailes, la doublure violette dehors),
 la riposte (enfoncée au ventre, arrachée vers le haut). Mouvement secondaire cuit par image : le manteau, la lanterne et
 les cheveux traînent et se balancent (marche, demi-tour pivoté, départ penché, arrivée accroupie hors de la brume) ;
-sac plein, il marche voûté, la tête basse. Allongé, assis, il a ses propres images, jamais son sprite debout couché
+sac plein, il marche voûté, la tête basse. De dos, il se lit par des marches de noir, jamais par plus de clarté : les
+cheveux en un seul rideau de mèches froides sur le manteau, les épaules et l'ourlet pris par une lumière froide rasante,
+les plis de la jupe, la fente des deux pans qui s'ouvre sur la doublure violette quand le manteau bouge, le vert de la
+flaque de sa lanterne du côté où il la tient ; aplats nets, sans tramage. De profil, les mêmes plis à mi-force. Allongé, assis, il a ses propres images, jamais son sprite debout couché
 (`tools/art/grand/wake.mjs`) : le corps à plat sur la pierre, le visage vers la caméra, les cheveux défaits, le manteau
 ouvert sous lui, doublure violette dehors et tombant sur le flanc ; sa lanterne y est éteinte. Un mort se lit d'abord
 comme un corps : membres écartés, étoffe sous lui, une seule tache de sang. Dans le noir : ses yeux brûlent par-dessus l'ombre (plus fort quand il guette

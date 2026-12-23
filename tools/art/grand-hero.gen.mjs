@@ -331,12 +331,18 @@ function scene(view, name, k) {
     const { objects, row, lights, lamp, eyes } = name(rig, ACTS), at = (p) => project(cam, ...p, -row);
     return { sc: { W: FW, H: FH, cam, off: -row, objects, lights, env: null, ambient: L('#1a1c1e').map((v) => v * 0.6) }, lamp: at(lamp), eyes: eyes.map(at) };
   }
-  const yaw = VIEWS[view], h = hero(pose(name, k, view)), c = Math.cos(yaw), s = Math.sin(yaw), l = h.P._lantern;
+  const yaw = VIEWS[view], behind = view.startsWith('up') ? 1 : view === 'side' ? 0.5 : 0, h = hero({ ...pose(name, k, view), behind }), c = Math.cos(yaw), s = Math.sin(yaw), l = h.P._lantern;
   const lan = [CX + c * l[0] - s * l[1], s * l[0] + c * l[1], l[2]];
   const lights = [
     { p: lan, c: L('#d0cc78'), I: 3.6, r0: 24, R: 95, pad: 3.6, soft: 5 },
     { p: [CX + 30, -60, 75], c: L('#8098a2'), I: 10.5, r0: 90, R: 260, soft: 10 }, // the cold rim from behind (a touch up: his edge against the dark)
-    { p: [CX - 70, 70, 140], c: L('#a08a70'), I: 0.9, r0: 130, R: 420, soft: 12 },
+    { p: [CX - 70, 70, 140], c: L('#a08a70'), I: 0.9 - 0.3 * behind, r0: 130, R: 420, soft: 12 },
+    // His back, black on black: a cold light raking it from high on the right draws the shoulders, the folds and the hem;
+    // the lantern's pool on the floor sends its green back up the side it is held on.
+    ...(behind ? [
+      { p: [CX + 95, 45, 150], c: L('#8098a2'), I: 0.65 * behind, r0: 130, R: 420, soft: 8, body: true },
+      { p: [lan[0] - 10, lan[1] + 26, 22], c: L('#d0cc78'), I: 0.8 * behind, r0: 16, R: 60, soft: 6, body: true },
+    ] : []),
   ];
   const objects = [{ name: 'hero', pos: [CX, 0, 0], yaw, sdf: h.sdf, mat: h.mat, bounds: h.bounds, id: 1, step: 0.6 }];
   const on = (q) => project(cam, CX + c * q[0] - s * q[1], s * q[0] + c * q[1], q[2], -SOLE); // a model point on the cell
@@ -391,7 +397,7 @@ export const FRAMES: Record<string, { cell: number; lamp: [number, number]; eyes
     const seen = eyes.filter(([x, y]) => [-1, 0, 1].some((dy) => [-1, 0, 1].some((dx) => { const e = img.emis[(Math.round(y) + dy) * FW + Math.round(x) + dx]; return e > 0.8 && e < 1.6; })));
     // Side-on the socket hides it from the camera: his near eye glows at the brow's edge anyway (where it shows by day).
     if (!seen.length && view === 'side' && !ACTS[name]?.[k].mist && img.oid[Math.round(profile[1]) * FW + Math.round(profile[0])] >= 0) seen.push(profile);
-    const px = post(img, { exposure: 3.2, vignette: 0, desat: 0.15, grain: 0.004, dither: 0.015 });
+    const px = post(img, { exposure: 3.2, vignette: 0, desat: 0.15, ...(view.startsWith('up') || view === 'side' ? { grain: 0, dither: 0 } : { grain: 0.004, dither: 0.015 }) });
     for (let p = 0; p < FW * FH; p++) px[p * 4 + 3] = img.oid[p] >= 0 ? 255 : 0;
     // The trail streams away from where he goes: left of the side view (he faces right), up the screen facing down.
     // Rising (death), the vapour streams up off him and the lantern stays.
