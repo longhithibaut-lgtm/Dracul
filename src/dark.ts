@@ -7,7 +7,7 @@ import * as Settings from './settings.ts';
 // sRGB); one screen shader (FilterDark) lights it: the static lights baked offline with their shadows, haze and rims
 // ('<key>-light'), the faint ambient, and the lights that move:
 // the hero's lantern (green-yellow, from the glass drawn in his hand, a gentle flicker), his night sight (so shapes
-// read in the dark) and the Order's lanterns (small, dirty green). Then the mockup's post: vignette, filmic tone,
+// read in the dark), the Order's lights and its lanterns' pools (pale, cut sharp where they stop burning). Then the mockup's post: vignette, filmic tone,
 // desaturated grade with green-brown shadows, grain, ordered dither snapped onto its palette.
 // The refuge (refuge.ts), the rooms (baked.ts: the crypt, the cloister) and the zones are lit from their own bake and
 // mockup (their Look): their '<key>-light' holds the whole static render, two texels per room pixel; under the
@@ -52,7 +52,9 @@ export function bloodied(pal: Record<string, number>) {
 }
 
 type Sprite = Phaser.Physics.Arcade.Sprite;
-type Spot = { x: number; y: number; lit: boolean; h?: number; I?: number }; // h, I: a light held that high (a priest's monstrance), that strong
+type Spot = { x: number; y: number; lit: boolean; h: number; I: number }; // a light of the Order held h px high (a priest's monstrance), I strong
+/** A lantern's pool of holy light on the floor (lantern.ts), exactly where it burns: `k` how bright, `soft` how blurred its edge (px). */
+export type Pool = { x: number; y: number; k: number; soft: number };
 type V4 = [number, number, number, number];
 
 const DEPTH = 7980; // from here up, drawn unlit over the lit world: marks over heads (7990), effects (9000)
@@ -82,6 +84,10 @@ uniform vec4 uOrder0;
 uniform vec4 uOrder1;
 uniform vec4 uOrder2;
 uniform vec4 uOrder3;
+uniform vec4 uPool0;
+uniform vec4 uPool1;
+uniform vec4 uPool2;
+uniform vec4 uPool3;
 uniform float uTorch;
 uniform float uSteady;
 uniform float uFrame;
@@ -97,8 +103,9 @@ varying vec2 outTexCoord;
 
 const vec3 LAMP = ${vec(L('#c8c874'))};
 const vec3 NIGHT = ${vec(L('#7c8a86'))};
-const vec3 ORDER = ${vec(L('#a8ac5c'))};
 const vec3 HOLY = ${vec(L('#e8c878'))};
+const vec3 POOL = ${vec(L('#f6e2ae'))};
+const vec2 BURNS = vec2(${T.lantern.radius.toFixed(1)}, ${(T.lantern.radius * T.lantern.squash).toFixed(1)});
 
 float fall(float d, float I, float r0, float R) {
   float q = max(0.0, 1.0 - (d / R) * (d / R));
@@ -113,16 +120,28 @@ vec3 point(vec3 P, vec3 n, vec3 p, float I, float r0, float R, vec3 c) {
 vec3 haze(vec2 w, vec2 s, float k, float r0, vec3 c) {
   return c * k * exp(-length(vec2(w.x - s.x, (w.y - s.y) * 1.2)) / (r0 * 1.4));
 }
-// The Order's lights: a lantern (w 0), or a priest's monstrance (a purificateur's pilot) held w px high, gold, lighting the room.
-vec3 order(vec3 P, vec3 n, vec2 w, vec4 o) {
+// The Order's lights (a priest's monstrance, a purificateur's pilot), held w px high, gold, lighting the room.
+vec3 order(vec3 P, vec3 n, vec4 o) {
   if (o.z <= 0.0) return vec3(0.0);
-  if (o.w > 0.0) return point(P, n, vec3(o.xy, o.w), o.z, 40.0, 220.0, HOLY);
-  return point(P, n, vec3(o.xy, 16.0), o.z, 16.0, 72.0, ORDER);
+  return point(P, n, vec3(o.xy, o.w), o.z, 40.0, 220.0, HOLY);
 }
 vec3 orderHaze(vec2 w, vec4 o) {
   if (o.z <= 0.0) return vec3(0.0);
-  if (o.w > 0.0) return haze(w, o.xy - vec2(0.0, o.w), o.z * 0.02, 7.0, HOLY);
-  return haze(w, o.xy - vec2(0.0, 16.0), o.z * 0.012, 16.0, ORDER);
+  return haze(w, o.xy - vec2(0.0, o.w), o.z * 0.02, 7.0, HOLY);
+}
+// A lantern's pool: its hood cuts the light into a cone, whose edge on the floor is the ellipse that burns (lantern.ts);
+// the cage's four posts lay their shade across it. w: how much of it falls here.
+vec4 pool(vec3 P, vec3 n, vec4 o) {
+  if (o.z <= 0.0) return vec4(0.0);
+  vec2 d = (P.xy - o.xy) / BURNS / max(0.05, 1.0 - max(P.z, 0.0) / 34.0);
+  float r = length(d), e = o.w / BURNS.x;
+  if (r > 1.5) return vec4(0.0);
+  vec3 v = vec3(-d.x * 40.0, -d.y * 40.0, 26.0 - P.z);
+  vec2 a = abs(vec2(0.91 * d.x + 0.41 * d.y, 0.91 * d.y - 0.41 * d.x)); // its axes (tools/art/lantern.gen.mjs YAW)
+  float post = 1.0 - 0.34 * smoothstep(0.12, 0.3, r) * (1.0 - smoothstep(0.03, 0.055, abs(a.x - a.y)));
+  float k = min(o.z, 1.0) * max(1.0 - smoothstep(1.0 - e, 1.0 + e, r), 0.1 - 0.1 * smoothstep(1.0, 1.5, r)); // past its edge, a breath of it
+  float soot = 0.94 + 0.06 * sin(9.0 * d.x + 4.0 * sin(6.0 * d.y)) * sin(8.0 * d.y - 5.0 * d.x); // through dirty glass
+  return vec4(POOL * max(o.z, 1.0) * (6.2 - 1.9 * r) * post * soot * max(0.0, (dot(n, normalize(v)) + 0.45) / 1.45), 1.0) * k;
 }
 // The baked light comes in up to four textures, a 2 x 2 block of a zone's chunks (uQuad: its first room px, a chunk's
 // size); a room's is one, the first.
@@ -159,8 +178,10 @@ void main() {
     Lt = T + uAmb;
     E = e * e;
     Lt += point(P, n, uNight.xyz, uNight.w, 140.0, 420.0, NIGHT);
-    Lt += point(P, n, uLamp.xyz, uLamp.w, uLampR.x, uLampR.y, LAMP);
-    Lt += order(P, n, w, uOrder0) + order(P, n, w, uOrder1) + order(P, n, w, uOrder2) + order(P, n, w, uOrder3);
+    vec4 H = vec4(0.0);
+    if (uPool0.z > 0.0) H = pool(P, n, uPool0) + pool(P, n, uPool1) + pool(P, n, uPool2) + pool(P, n, uPool3);
+    Lt += H.rgb + point(P, n, uLamp.xyz, uLamp.w, uLampR.x, uLampR.y, LAMP) * (1.0 - 0.85 * min(H.a, 1.0)); // holy light drowns his lantern's green
+    Lt += order(P, n, uOrder0) + order(P, n, uOrder1) + order(P, n, uOrder2) + order(P, n, uOrder3);
     // Dust motes in the light: one in a few 12 px cells, a texel each, drifting down through it as it fades in and out,
     // showing only where it is lit (kept to a few operations: the whole screen pays for them).
     vec2 id = floor(w / 12.0);
@@ -171,7 +192,7 @@ void main() {
     // so it gets at most uKeep.x of it (a rim of sun, the shade's bounce), never the full glare the floor gets.
     if (uKeep.x > 0.0 && distance(texture2D(uAlbedo, vec2(uv.x, 1.0 - uv.y)).rgb, src.rgb) > 0.01) Lt = min(Lt, vec3(uKeep.x));
   }
-  // The lantern's halo round its glass and its haze; the Order's lanterns' haze.
+  // The lantern's halo round its glass and its haze; the Order's lights'.
   float dg = length(vec2(w.x - uGlass.x, (w.y - uGlass.y) * 1.1));
   if (dg < 6.5) E += vec3(0.5, 0.55, 0.2) * pow(1.0 - dg / 6.5, 2.0) * 0.35 * uGlass.z;
   E += haze(w, uGlass.xy, uLamp.w * 0.0025, uLampR.x, LAMP);
@@ -218,6 +239,7 @@ class Dark extends Phaser.Filters.Controller {
   glass: [number, number, number] = [0, 0, 0];
   night: V4 = [0, 0, 0, 0];
   order: V4[] = [];
+  pools: V4[] = [];
   torch = 1;
   frame = 0;
   look: Look;
@@ -254,7 +276,7 @@ class DarkNode extends Phaser.Renderer.WebGL.RenderNodes.BaseFilterShader {
     pm.setUniform('uLamp', c.lamp);
     pm.setUniform('uGlass', c.glass);
     pm.setUniform('uNight', c.night);
-    for (let i = 0; i < 4; i++) pm.setUniform(`uOrder${i}`, c.order[i] ?? [0, 0, 0, 0]);
+    for (let i = 0; i < 4; i++) { pm.setUniform(`uOrder${i}`, c.order[i] ?? [0, 0, 0, 0]); pm.setUniform(`uPool${i}`, c.pools[i] ?? [0, 0, 0, 0]); }
     pm.setUniform('uTorch', c.torch);
     pm.setUniform('uSteady', c.look.torch ?? 1);
     pm.setUniform('uFrame', c.frame);
@@ -346,10 +368,10 @@ export function lightMap(src: CanvasImageSource, w: number, h: number, texel: nu
   return (x: number, y: number) => { x = Math.floor(x); y = Math.floor(y); return x >= 0 && y >= 0 && x < w && y < h ? 4 * (m[y * w + x] / 255) ** 3 : 0; };
 }
 
-/** Lights the room (`size`, room px) around `hero`; `lanterns()`: the Order's lanterns standing; `quads`: an open
+/** Lights the room (`size`, room px) around `hero`; `lights()`: the Order's, `pools()`: its lanterns', the nearest first; `quads`: an open
  *  zone's light, chunk by chunk (its look has none of its own). The world camera's light is its filter 'dark' (set it
  *  inactive to see the room unlit: albedo only). */
-export function light(scene: Phaser.Scene, hero: Sprite, enemies: Phaser.Physics.Arcade.Group, lanterns: () => Spot[], size: [number, number], look: Look, quads?: Quads) {
+export function light(scene: Phaser.Scene, hero: Sprite, enemies: Phaser.Physics.Arcade.Group, lights: () => Spot[], pools: () => Pool[], size: [number, number], look: Look, quads?: Quads) {
   const renderer = scene.renderer as Phaser.Renderer.WebGL.WebGLRenderer;
   if (!registered) renderer.renderNodes.addNodeConstructor('FilterDark', DarkNode);
   registered = true;
@@ -420,7 +442,8 @@ export function light(scene: Phaser.Scene, hero: Sprite, enemies: Phaser.Physics
     f.lamp = [lx, feet + 1, feet - ly, hero.visible ? look.lamp[0] * lamp0 : 0];
     f.glass = [lx, ly, hero.visible ? lamp0 : 0];
     f.night = [hero.x, feet, 90, look.night];
-    f.order = lanterns().filter((l) => l.lit).slice(0, 4).map((l): V4 => [l.x, l.y, l.I ?? 1.8, l.h ?? 0]);
+    f.order = lights().filter((l) => l.lit).slice(0, 4).map((l): V4 => [l.x, l.y, l.I, l.h]);
+    f.pools = pools().filter((p) => p.k > 0).slice(0, 4).map((p): V4 => [p.x, p.y, p.k, p.soft]);
     sort();
   };
   scene.events.on(Phaser.Scenes.Events.POST_UPDATE, step);

@@ -187,7 +187,7 @@ export function play(c: Ctx, beat: Beat) {
       if (time - burntAt > 600) {
         burntAt = time;
         c.hurt(5, { x: f.x, y: to < 0 ? y1 + 20 : y0 - 20 });
-        Lantern.sizzle(scene, hero, true);
+        Lantern.sizzle(scene, hero);
         Sfx.play(scene, 'burn');
         once('light', () => hud.title(LINES.light, { ms: readMs(LINES.light) }));
       }
