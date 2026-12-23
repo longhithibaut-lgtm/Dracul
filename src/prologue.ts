@@ -7,7 +7,7 @@ import * as Sfx from './sfx.ts';
 import * as Enemy from './enemy.ts';
 import * as Hero from './hero.ts';
 import * as Lantern from './lantern.ts';
-import { ZOOM, prelit } from './dark.ts';
+import { ZOOM, prelit, type Look } from './dark.ts';
 import type { Hud } from './hud.ts';
 import type { Pose } from './ronge.ts';
 import { ZONES } from './world.ts';
@@ -25,7 +25,7 @@ type Sprite = Phaser.Physics.Arcade.Sprite;
 type P = { x: number; y: number };
 /** What the director may ask of the room. */
 export type Ctx = {
-  scene: Phaser.Scene; hero: Sprite; hud: Hud; layout: string; bounds: Phaser.Geom.Rectangle;
+  scene: Phaser.Scene; hero: Sprite; hud: Hud; layout: string; look: Look; bounds: Phaser.Geom.Rectangle;
   cut(on: boolean): void; // a scene plays: he stands, the world waits
   place(p: P, kind: 'ghoul' | 'crossbow'): Sprite; // a foe at its post, unaware
   lantern(p: P): void; // an Order's lantern planted, lit
@@ -100,8 +100,8 @@ function chalk(scene: Phaser.Scene) {
 export function play(c: Ctx, beat: Beat) {
   const { scene, hero, hud } = c, said = new Set<string>(), timers: Phaser.Time.TimerEvent[] = [];
   const S = {
-    beat, posed: false, ronge: 'beast' as Pose | undefined, // posed: the hero drawn here (lying, rising), not by Hero.show; ronge: his pose (none: as ever)
-    lights: [] as { x: number; y: number; lit: boolean; h: number; I: number }[], // the ray's, for dark.ts
+    beat, posed: false, ronge: 'beast' as Pose | undefined, shade: 1, // posed: the hero drawn here (lying, rising), not by Hero.show; ronge: his pose (none: as ever); shade: how much of him shows in the dark
+    lights: [] as { x: number; y: number; lit: boolean; h: number; I: number }[], // the ray's, the coffins' candles', for dark.ts
   };
   const at = (ms: number, fn: () => void) => timers.push(scene.time.delayedCall(ms, fn));
   const move = (e: Event) => (S.beat = after(S.beat, e));
@@ -303,6 +303,23 @@ export function play(c: Ctx, beat: Beat) {
   }
 
   if (place(beat) === 'refuge') {
+    // Every flame out (dark.ts Look.out): he is a shape and two eyes till he comes near. Then what catches again, one thing at a
+    // time: le Rongé's corner, each chief's coffin while he stands by it, his own.
+    const out = c.look.out!, wake = REFUGE.coffins.map(() => 0), lit = { corner: 0, bier: 0 }, L = REFUGE.lid;
+    S.shade = 0;
+    update.push((_, delta) => {
+      const f = feet(), to = (k: number, on: boolean, ms: number) => Phaser.Math.Clamp(k + ((on ? 1 : -1.6) * delta) / ms, 0, 1);
+      lit.corner = to(lit.corner, S.beat !== 'refuge' || S.ronge !== 'beast', 2600);
+      lit.bier = to(lit.bier, ['cercueil', 'fin'].includes(S.beat), 3200);
+      REFUGE.coffins.forEach((p, i) => (wake[i] = to(wake[i], S.beat === 'cercueils' && dist(f, p) < REFUGE.near, 900)));
+      const up = Phaser.Math.Clamp((540 - f.y) / 80, 0, 1); // from the hall's cold to the crypt's
+      out.cold = REFUGE.cold.hall.map((v, i) => v + (REFUGE.cold.crypt[i] - v) * up) as typeof out.cold;
+      const seen = Phaser.Math.Clamp((92 - dist(f, REFUGE.ronge)) / 40, 0, 1);
+      S.shade = Math.max(lit.corner, seen);
+      out.relit = [...([['corner', REFUGE.corner], ['bier', REFUGE.bier]] as const).map(([n, p]): [number, number, number, number] => [p.x, p.y, p.r * (0.35 + 0.65 * lit[n]), Math.min(1, 2 * lit[n])]),
+        ...REFUGE.coffins.map((p, i): [number, number, number, number] => [p.x, p.y + L.dy, L.r, wake[i]])].filter((r) => r[3] > 0);
+      S.lights = REFUGE.coffins.flatMap((p, i) => (wake[i] > 0 ? [-L.dx, L.dx].map((dx) => ({ x: p.x + dx, y: p.y + L.dy, lit: true, h: L.h, I: L.I * wake[i] })) : []));
+    });
     ratAt({ x: 852, y: 820 });
     ratTo({ x: 880, y: 700 });
     update.push(() => {
@@ -344,7 +361,7 @@ export function play(c: Ctx, beat: Beat) {
   fDown = () => lying?.();
 
   return {
-    get beat() { return S.beat; }, get calm() { return CALM.includes(S.beat); }, get posed() { return S.posed; }, get ronge() { return S.ronge; }, lights: () => S.lights,
+    get beat() { return S.beat; }, get calm() { return CALM.includes(S.beat); }, get posed() { return S.posed; }, get ronge() { return S.ronge; }, get shade() { return S.shade; }, lights: () => S.lights,
     update(time: number, delta: number) { stepRat(time, delta); for (const u of update) u(time, delta); },
     /** A foe killed: the ghoul (the rat back, to the ray), the crossbowman. */
     killed(e: Sprite) {

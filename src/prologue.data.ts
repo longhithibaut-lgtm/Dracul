@@ -77,12 +77,15 @@ export const CRYPT = {
  *  the rat waits for him to be dead; two ghouls in the graves, off the way. Offsets from DOORS.refuge, DOORS.hall. */
 export const NECROPOLIS = { guard: { dx: 4, dy: 76 }, lantern: { dx: -26, dy: 80 }, wait: { dx: 70, dy: 140 }, ghouls: [{ dx: -60, dy: -230 }, { dx: -380, dy: 20 }] }; // ~180 px off the rat's way
 /** The refuge (src/refuge.data.ts): the four chiefs' shut coffins on their catafalques (the mockup's: rat, brume, loup,
- *  chauve-souris), floor points in front of each; his own coffin, open; the baked light turned down (its candles dead). */
+ *  chauve-souris), floor points in front of each; his own coffin, open. Its candles are out, and `cold` is the
+ *  cold light left (x, y, radius, strength), pooled on the basin, then in the crypt. What catches again (floor point, radius): le Rongé's corner once he has drunk, a chief's coffin while
+ *  he stands by it (`lid`: its middle from his point in front; its two candles, `dx` off it, their light `h` px up), last his own. */
 export const REFUGE = {
   coffins: [{ x: 704, y: 320 }, { x: 704, y: 384 }, { x: 976, y: 320 }, { x: 976, y: 384 }] as P[],
   sign: { x: 704, y: 278 }, // the rat's sign, on its lid
   mine: { x: 838, y: 262 }, bed: { x: 838, y: 238 },
-  torch: 0.12,
+  ronge: { x: 857, y: 645 }, cold: { hall: [848, 640, 185, 1.5], crypt: [840, 330, 280, 1.2] } as Record<string, [number, number, number, number]>,
+  corner: { x: 893, y: 640, r: 115 }, bier: { x: 840, y: 244, r: 95 }, lid: { dx: 30, dy: -22, r: 62, h: 28, I: 1 }, near: 52,
 };
 /** The blood the prologue's dead leave (T.blood.drops would give 1 and 2): the ghoul a little, the crossbowman a heavy
  *  bag (of the 400 bag: three quarters, he walks 13 % slower). Poured, le Rongé drinks it all: nothing banked. */

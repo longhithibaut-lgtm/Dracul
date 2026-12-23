@@ -7,7 +7,8 @@
 // (128 + 127 ny), in room px. One texel is one mockup px, half a room px: the game shows it at the mockup's density.
 // What stands in front of a floor the hero walks on is cut out per pixel, by its floor row, into the sprites of
 // src/refuge-over.png (sorted at that row like props); the floor he walks on, its walls and solid props become boxes.
-// All of it, with the spawn and the stairs, goes to src/refuge.data.ts.
+// All of it, with the spawn and the stairs, goes to src/refuge.data.ts, and where its candles, sconces and braziers burn:
+// their light is baked, their flames are not (LIVE, tools/art/maquettes/hub/props.mjs), dark.ts draws them alive.
 // --vesna: the refuge once Vesna is freed (the mockup's state « rat »: her coffin open, her shop open and walkable, her
 // door's candelabras and light, the offering groove from it run red), without her (the game draws her): its own sprites
 // and boxes (src/refuge-vesna-over.png, src/refuge-vesna.data.ts), and its albedo and light only where they differ from
@@ -18,7 +19,7 @@ import { isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { writeFileSync, readFileSync } from 'node:fs';
 import { renderAll, posted, bands, cut, pack, boxes as boxesOf, png } from './bake.mjs';
 
-process.env.STATE ??= process.argv.includes('--vesna') ? 'rat' : 'debut'; process.env.HERO = 'crypt'; process.env.NOHERO = '1'; // (workers inherit it)
+process.env.STATE ??= process.argv.includes('--vesna') ? 'rat' : 'debut'; process.env.HERO = 'crypt'; process.env.NOHERO = '1'; process.env.LIVE = '1'; // (workers inherit it)
 const VESNA = process.env.STATE === 'rat', KEY = VESNA ? 'refuge-vesna' : 'refuge';
 const hub = './maquettes/hub3/';
 const { render, haze } = await import(hub + 'lib.mjs');
@@ -52,7 +53,7 @@ function bake(img) {
     if (ok && [[-8, 0], [8, 0], [0, -6], [0, 6]].every(([dx, dy]) => Wd.isFloor(x + dx, y + dy))) floor[ry * RW + rx] = 1;
   }
   // Solid props: their world box's footprint.
-  const SOLID = /^(stall|shelves|crate|coffin|lidUp|cc_|oldFloor|oldH|candelabra|torch[WD12_]|armoire|wmirror|rail|chestW|basin|brazier|statue|pew|cage|dummy|rack)/;
+  const SOLID = /^(stall|shelves|crate|coffin|lidUp|cc_|oldFloor|oldH|candelabra|torch[WD12_]|armoire|wmirror|rail|chest[WH]|lectern|basin|brazier|statue|pew|cage|dummy|rack)/;
   const walk = floor.slice(), feet = [];
   for (const o of sc.objects) {
     if (!SOLID.test(o.name)) continue;
@@ -71,6 +72,13 @@ function bake(img) {
   // ---- what stands in front of that floor, cut into sprites by floor row ----
   const list = cut(floor, RW, RH, W, H, Yrow, Z);
   const { atlas, AW, AH } = pack(list, albedo, W);
+
+  // ---- the flames the game draws, wick by wick (LIVE), but those something in front hides ----
+  const flames = sc.objects.flatMap((o) => (o.flames ?? []).map(([x, y, z, size]) => {
+    const c = Math.cos(o.yaw || 0), s = Math.sin(o.yaw || 0), wy = o.pos[1] + s * x + c * y, row = (wy * SN - OFF) / 2;
+    const tx = Math.floor(o.pos[0] + c * x - s * y - X0), ty = Math.round(wy * SN - (o.pos[2] + z) * CS - OFF);
+    return { at: [tx / 2, ty / 2, Math.floor(row / 2) * 2 - 10.5, size], shown: tx >= 0 && tx < W && ty > 2 && ty < H && Yrow[(ty - 2) * W + tx] <= row + 1 };
+  })).filter((f) => f.shown).map((f) => f.at);
 
   // ---- the spawn by the hero's coffin, the stairs, training spawns ----
   const room = (x, y) => [Math.round((x - X0) / 2), Math.round((y * SN - OFF) / 2)]; // world floor point -> room px
@@ -100,12 +108,14 @@ function bake(img) {
 // Room px (two texels of the refuge's images each). W x H: the room. BOXES: what stops walkers (walls, the walled-up
 // doors, solid props), x, y, w, h. OVER: the sprites cut from src/refuge-over.png, atlas x, y, w, h (texels), where they
 // go (texels), their depth. START: by the hero's coffin. STAIRS: the feet line where the stairs down to the runs begin.
-// PALETTE: the mockup's, for dark.ts.
+// FLAMES: the lit candles, sconces and braziers (dark.ts Flame). PALETTE: the mockup's, for dark.ts.
+import type { Flame } from './dark.ts';
 export const W = ${RW}, H = ${RH};
 export const START = { x: ${START[0]}, y: ${START[1]} }, STAIRS = ${STAIRS};
 export const SPAWNS = ${JSON.stringify(SPAWNS.map(([x, y]) => ({ x, y })))};
 export const BOXES: [number, number, number, number][] = ${JSON.stringify(boxes)};
 export const OVER: [number, number, number, number, number, number, number][] = ${JSON.stringify(list.map((g) => [g.ax, g.ay, g.x1 - g.x0 + 1, g.y1 - g.y0 + 1, g.x0, g.y0, g.depth]))};
+export const FLAMES: Flame[] = ${JSON.stringify(flames)};
 export const PALETTE = ${JSON.stringify(pal)};
 `);
   // A check: the walked floor (green), the boxes (red outlines), the props' feet (yellow), over the albedo.
@@ -116,5 +126,5 @@ export const PALETTE = ${JSON.stringify(pal)};
   for (const [x0, y0, x1, y1] of feet) for (let x = 2 * x0; x < 2 * x1; x++) { dot(x, 2 * y0, [240, 220, 40, 255]); dot(x, 2 * y1, [240, 220, 40, 255]); }
   for (const p of [START, ...SPAWNS]) for (let d = -4; d <= 4; d++) { dot(2 * p[0] + d, 2 * p[1], [80, 160, 255, 255]); dot(2 * p[0], 2 * p[1] + d, [80, 160, 255, 255]); }
   png(`shots/${KEY}-walk.png`, chk, W, H);
-  console.log(`refuge ${RW}x${RH} room px: ${boxes.length} boxes, ${list.length} sprites (atlas ${AW}x${AH})`);
+  console.log(`refuge ${RW}x${RH} room px: ${boxes.length} boxes, ${list.length} sprites (atlas ${AW}x${AH}), ${flames.length} flames`);
 }

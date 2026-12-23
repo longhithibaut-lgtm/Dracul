@@ -27,7 +27,16 @@ export function create(scene: Scene, x: number, y: number) {
   const tex = scene.textures.get('ronge');
   FRAMES.forEach((n, i) => tex.has(n) || tex.add(n, 0, i * FW, 0, FW, FH));
   const s = scene.add.image(x, y, 'ronge', 'idle0').setOrigin(0.5, SOLE / FH).setScale(0.5).setFlipX(true).setDepth(y).setBlendMode(prelit(scene));
+  // His eyes in the dark, over it (dark.ts draws them unlit): the sheet's own red pixels of his two beast's images.
+  const EYES = [[[54, 35], [51, 37], [52, 37]], [[52, 36], [51, 37], [52, 37]]], eyes = scene.add.graphics().setDepth(7985);
   return {
+    /** Prologue: how much of him the dark gives up, 0 (a shape, his eyes) to 1 (as ever). */
+    shade(k: number) {
+      const v = Math.round(255 * (0.2 + 0.8 * k)), beast = s.frame.name.startsWith('beast');
+      s.setTint((v << 16) | (v << 8) | v);
+      eyes.clear();
+      if (k < 1 && beast) for (const [u, w] of EYES[Number(s.frame.name.slice(-1))]) eyes.fillStyle(0xff2a1a).fillRect(s.x + (s.flipX ? FW / 2 - 1 - u : u - FW / 2) / 2, s.y + (w - SOLE) / 2, 0.5, 0.5);
+    },
     show(pose: Pose, now: number, heroX = x) {
       if (pose === 'lap') return void s.setX(x - 3).setFlipX(true).setFrame(`beast${Math.floor(now / 420) % 2}`);
       s.setX(x).setFlipX(pose === 'idle' || heroX < x).setFrame(pose === 'beast' ? `beast${Math.floor(now / 140) % 2}` : `${pose}${Math.floor(now / (pose === 'look' ? 260 : 340)) % 4}`);

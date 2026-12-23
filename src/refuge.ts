@@ -6,9 +6,6 @@ import * as D from './refuge.data.ts';
 import * as V from './refuge-vesna.data.ts';
 import * as Baked from './baked.ts';
 import * as Save from './save.ts';
-import { prelit } from './dark.ts';
-import * as Lutrin from './lutrin.data.ts';
-import lutrinUrl from './lutrin.png';
 
 // The refuge (docs/lore.md « Le refuge »), as its validated mockup shows it before any chief is freed: the crypt of
 // coffins where the hero re-forms (his coffin, the four chiefs' shut on their catafalques), the great hall round the dry
@@ -21,7 +18,7 @@ import lutrinUrl from './lutrin.png';
 
 /** Its light and finish, from the mockup's post (tools/art/maquettes/hub3/complex.mjs): the ambient is in its bake. */
 export const LOOK: Look = {
-  light: 'refuge-light', texel: 2, torches: [], flicker: false, amb: '#000000', night: 0,
+  light: 'refuge-light', texel: 2, torches: [], flames: D.FLAMES, breath: 0.18, flicker: false, amb: '#000000', night: 0,
   lamp: [6, 22, 140], ys: 1 / 0.616, post: [3.4, 0.4, 0.16, 0.012], vig: [1.12, 0.2, 0.02, 0.004], pal: D.PALETTE, wY: 1.6,
 };
 export const STAIRS = D.STAIRS;
@@ -30,7 +27,8 @@ export const BASIN = { x: 840, y: 644 };
 // Le Rongé, perched on the basin's east rim (docs/maquettes/ronge-1-bassin-scene.png), the floor point under him; the
 // basin's box stops walkers, his body too where it hangs past it.
 export const RONGE = { x: 857, y: 645 };
-// Le coffre, left of the basin as le Rongé is right of it (floor point): the items brought back. Its body stops walkers.
+// Le coffre, left of the basin as le Rongé is right of it (floor point): the items brought back. Baked with the room, as
+// the lectern is.
 export const CHEST = { x: 762, y: 652 };
 // Vesna's place behind her stall, in her shop off the great hall (the mockup's): her floor point; her body stops walkers.
 export const VESNA = { x: 1240, y: 564 };
@@ -40,7 +38,6 @@ export const LUTRIN = { x: 924, y: 246 };
 const STAIRWAY = { x: 840, y: 876 };
 
 export function preload(scene: Phaser.Scene) {
-  if (!scene.textures.exists('lutrin')) scene.load.image('lutrin', lutrinUrl);
   if (!Save.data.vesna) return Baked.preload(scene, 'refuge');
   for (const k of ['albedo', 'light']) if (!scene.textures.exists(`refuge-vesna-${k}`)) { // the first state's, and hers over it, to lay together
     if (!scene.textures.exists(`refuge-${k}`)) scene.load.image(`refuge-${k}`, Baked.url(`refuge-${k}`));
@@ -71,10 +68,6 @@ export function build(scene: Phaser.Scene): Room {
   const obstacles = freed ? Baked.draw(scene, 'refuge-vesna', V.OVER, V.BOXES) : Baked.draw(scene, 'refuge', D.OVER, D.BOXES);
   obstacles.add(scene.add.zone(RONGE.x + 3, RONGE.y, 20, 16));
   if (freed) obstacles.add(scene.add.zone(VESNA.x, VESNA.y - 2, 28, 10));
-  obstacles.add(scene.add.zone(CHEST.x, CHEST.y - 2, 28, 12));
-  // the lectern, rendered already lit like le coffre (tools/art/chest.gen.mjs --lutrin)
-  scene.add.image(LUTRIN.x, LUTRIN.y, 'lutrin').setOrigin(0.5, Lutrin.SOLE / Lutrin.FH).setScale(0.5).setDepth(LUTRIN.y).setBlendMode(prelit(scene));
-  obstacles.add(scene.add.zone(LUTRIN.x, LUTRIN.y - 2, 14, 7));
   return {
     bounds: new Phaser.Geom.Rectangle(0, 0, D.W, D.H),
     obstacles,
@@ -90,6 +83,6 @@ export function build(scene: Phaser.Scene): Room {
     width: D.W,
     height: D.H,
     sections: [],
-    look: freed ? { ...LOOK, light: 'refuge-vesna-light' } : LOOK,
+    look: freed ? { ...LOOK, light: 'refuge-vesna-light', flames: V.FLAMES } : LOOK,
   };
 }

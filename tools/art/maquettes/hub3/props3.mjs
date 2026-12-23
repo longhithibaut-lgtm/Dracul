@@ -2,7 +2,7 @@
 // (pews, defaced saints, offered dead), training dummy, grindstone, writing desk, wardrobe corner, upgrades.
 import { sdRC, sdEll, sdBox, sdSphere, smin, smax, partsSdf, clamp, lerp, vn, vn3, fbm3, h2, L, mix, mul, mulberry32 } from './lib.mjs';
 import { builder, boundsOf, sdPoly2, extrude, ratSdf, add, lp } from '../hub/chiefs.mjs';
-import { addCandles } from '../hub/props.mjs';
+import { addCandles, LIVE } from '../hub/props.mjs';
 import { sign } from './props2.mjs';
 
 const C = {
@@ -18,7 +18,7 @@ const ironMat = (x, y, z) => { const n = vn3(x * 0.4, y * 0.4, z * 0.4, 7); retu
 const woodMat = (x, y, z, ax = 0, seed = 3, base = C.wood, dark = C.woodD) => { const g = ax === 0 ? vn3(x * 0.08, y * 1.2, z * 1.2, seed) : ax === 1 ? vn3(x * 1.2, y * 0.08, z * 1.2, seed) : vn3(x * 1.2, y * 1.2, z * 0.08, seed); return { alb: mix(mix(base, dark, clamp(g * 1.6 - 0.3)), C.woodL, clamp(vn3(x * 0.3, y * 0.3, z * 0.3, seed + 1) - 0.6) * 1.5), spec: 0.12, gloss: 18 }; };
 const stoneMat = (x, y, z, seed = 3, base = C.stone) => { const n = fbm3(x * 0.15, y * 0.15, z * 0.15, 3, seed); return { alb: mix(base, C.stoneD, clamp(n * 1.6 - 0.3)), spec: 0.05, gloss: 10 }; };
 const flame = { alb: [0, 0, 0], emi: [2.6, 1.2, 0.3], noAO: true, noShadow: true, rim: 0 };
-const candleMat = m => m === 50 ? { alb: C.wax, sss: 0.8, wrap: 0.5, spec: 0.2, gloss: 30 } : m === 51 ? flame : null;
+const candleMat = m => m === 50 ? { alb: C.wax, sss: 0.8, wrap: 0.5, spec: 0.2, gloss: 30 } : m === 51 ? flame : m === 52 ? { alb: L('#0c0a08') } : null;
 const ext = (d2, z, zc, h, r = 0) => extrude(d2 + r, z - zc, h - r) - r;
 const CV = [[-56, -12], [-32, -19], [56, -10], [56, 10], [-32, 19], [-56, 12]];
 
@@ -40,10 +40,11 @@ export function candles2(list) {
   const b = builder();
   for (const [x, y, z0, h, r, lx = 0, ly = 0, out = 0] of list) {
     b.rc([x, y, z0], [x, y, z0 + h], r, r * 0.9, 50, 0); b.el([x, y, z0 + 0.4], [r * 1.9, r * 1.9, 0.7], 50, 0.6);
-    if (out) { b.rc([x, y, z0 + h], [x, y, z0 + h + 1.2], 0.2, 0.2, 52, 0); continue; }
+    if (LIVE && !out) (b.flames ??= []).push([x, y, z0 + h + 0.6, 0]); // drawn by the game (hub/props.mjs LIVE)
+    if (out || LIVE) { b.rc([x, y, z0 + h], [x, y, z0 + h + 1.2], 0.2, 0.2, 52, 0); continue; }
     b.rc([x, y, z0 + h + 0.6], [x + lx, y + ly, z0 + h + 3.6 - Math.hypot(lx, ly) * 0.3], 0.75, 0.25, 51, 0.3);
   }
-  return { sdf: partsSdf(b.parts), mat: m => m === 52 ? { alb: L('#0c0a08') } : candleMat(m), bounds: boundsOf(b.parts, 2), step: 0.6, noShadow: true };
+  return { sdf: partsSdf(b.parts), mat: candleMat, bounds: boundsOf(b.parts, 2), step: 0.6, noShadow: true, flames: b.flames };
 }
 
 // ---------- side doorway: two stone jambs + lintel; local -x points into the room it serves, the gap runs along y ----------
@@ -142,7 +143,7 @@ export function chiefCoffin(kind, seed = 1, open = true) {
     if (m === 9) return ironMat(x, y, z);
     return candleMat(m) || { alb: [1, 0, 1] };
   };
-  return { sdf, mat, bounds: boundsOf(parts, 2), step: 0.6 };
+  return { sdf, mat, bounds: boundsOf(parts, 2), step: 0.6, flames: b.flames };
 }
 
 // ---------- the hero's coffin lid, stood upright against the apse wall (faces +y): coffin silhouette, claw gouges from inside ----------
@@ -475,9 +476,9 @@ export function brazier2(lit = true) {
   for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.4; rc([Math.cos(a) * 11, Math.sin(a) * 11, 0], [Math.cos(a) * 5, Math.sin(a) * 5, 26], 0.9, 0.8, 1, 0); }
   parts.push({ m: 1, k: 0, box: [-12, -12, 22, 12, 12, 36], f: (x, y, z) => { const r = Math.hypot(x, y); const s = Math.hypot(r, (z - 36) * 1.3) - 11; return Math.max(Math.abs(s) - 0.9, z - 34.5); } });
   el([0, 0, 33], [9, 9, 2.6], 2, 1.0);
-  if (lit) for (let i = 0; i < 5; i++) { const a = i * 1.3; el([Math.cos(a) * 4, Math.sin(a) * 3, 37 + (i % 2) * 2], [2.2, 2.2, 4.6 - (i % 3)], 3, 1.2); }
+  if (lit && !LIVE) for (let i = 0; i < 5; i++) { const a = i * 1.3; el([Math.cos(a) * 4, Math.sin(a) * 3, 37 + (i % 2) * 2], [2.2, 2.2, 4.6 - (i % 3)], 3, 1.2); }
   const sdf = partsSdf(parts);
-  return { sdf, mat: (m, x, y, z) => m === 1 ? ironMat(x, y, z) : m === 2 ? (lit ? { alb: [0.05, 0.02, 0.01], emi: [1.6, 0.4, 0.06].map(v => v * (0.4 + vn3(x, y, z, 4))), noAO: true } : { alb: mix(L('#3a3832'), L('#141210'), vn3(x * 0.6, y * 0.6, 0, 4)) }) : flame, bounds: boundsOf(parts, 2), step: 0.6 };
+  return { sdf, mat: (m, x, y, z) => m === 1 ? ironMat(x, y, z) : m === 2 ? (lit ? { alb: [0.05, 0.02, 0.01], emi: [1.6, 0.4, 0.06].map(v => v * (0.4 + vn3(x, y, z, 4))), noAO: true } : { alb: mix(L('#3a3832'), L('#141210'), vn3(x * 0.6, y * 0.6, 0, 4)) }) : flame, bounds: boundsOf(parts, 2), step: 0.6, flames: lit && LIVE ? [[0, 0, 34, 2]] : undefined };
 }
 // Séverin's fencing mannequin: white padded plastron with a red target heart, mesh mask, on a tripod; a rapier left in it
 export function fencingDummy(restored = false) {
