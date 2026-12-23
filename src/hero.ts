@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { prelit } from './dark.ts';
+import { prelit, SANG } from './dark.ts';
 import * as Grand from './grand.data.ts';
 import * as Gait from './gait.ts';
 import * as Fx from './fx.ts';
@@ -73,7 +73,7 @@ export function create(scene: Phaser.Scene, x: number, y: number): Phaser.Physic
   }
   const eyes = [0, 1].map(() => scene.add.image(x, y, 'hero-ember').setScale(0.5).setDepth(EMBERS).setVisible(false));
   const ember = scene.add.image(x, y, 'hero-ember').setDepth(EMBERS).setVisible(false);
-  const follow = () => shadow.setPosition(s.x, s.y + 10).setDepth(s.depth - 0.5);
+  const follow = () => shadow.setPosition(s.x, s.y + 10).setDepth(s.depth - 0.5).setVisible(s.visible);
   scene.events.on(Phaser.Scenes.Events.POST_UPDATE, follow);
   s.once(Phaser.GameObjects.Events.DESTROY, () => scene.events.off(Phaser.Scenes.Events.POST_UPDATE, follow));
   s.once(Phaser.GameObjects.Events.DESTROY, () => [...eyes, ember].forEach((e) => e.destroy()));
@@ -148,7 +148,8 @@ export function show(s: Phaser.Physics.Arcade.Sprite, look: HeroLook) {
   if (g.footfall && !look.dashing) Fx.step(s.scene, s.x, s.y + 15, (look.burden ?? 0) >= Gait.HUNCH); // his soles, 15 px below
   embers(s, st, look, now);
 
-  if (look.hurt) s.setTint(now - st.hurtAt < 60 ? 0xffffff : 0xe0284a).setTintMode(Phaser.TintModes.FILL);
+  // Struck, blood floods him: his own shape and folds still under it, never a flat cut-out.
+  if (look.hurt) s.setTint(now - st.hurtAt < 60 ? SANG[4] : SANG[2]).setTintMode(Phaser.TintModes.ADD);
   else if (look.parry === 'clang') s.setTint(0xffe8c8).setTintMode(Phaser.TintModes.FILL); // the blow turned aside: a pale flash
   // Charging, he sinks into the dark as it grows, throbbing once full; stalking an unaware foe, he darkens.
   else if (look.charge !== undefined) s.clearTint().setTint(darken(look.charge < 1 ? look.charge * 0.7 : 0.8 + 0.2 * Math.sin(now / 45)));

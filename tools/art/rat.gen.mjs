@@ -1,7 +1,7 @@
 // The game's rat (src/rats.ts): the prologue's guide, Vesna's, the gifts' and la Nuée's. A lean sewer rat, grey, its coat
 // wet, its tail and feet bare, modelled as the refuge mockup's rats (tools/art/maquettes/hub3/chiefs3.mjs ratSdf) but
-// jointed, posed by a few points, lit like the foes (tools/art/foes.gen.mjs) and snapped onto their palette. One model
-// unit is one pixel, like them; so small a body is rendered SS times larger, then averaged down before the palette.
+// jointed, posed by a few points, lit like the foes (tools/art/foes.gen.mjs) and snapped onto their palette (its
+// bare skin's tones added), at their density; so small a body is rendered SS times larger, then averaged down before the palette.
 // Five views (the game mirrors them for the left), each: run (a gallop: stretched, both feet pairs gathered under the
 // arched back, stretched again, the tail trailing a beat late), idle (breathing, nosing the air), back (stopped, looking
 // over its shoulder: to its left, then its right), rise and sit (up on its haunches, sniffing), gnaw (crouched, paws and teeth on
@@ -10,10 +10,9 @@
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
-import { camera, render, post, PALETTE, hex, L, mix, mul, vn3, lerp } from './maquettes/hub3/lib.mjs';
+import { camera, render, post, PALETTE, hex, L, mix, mul, vn3, lerp, partsSdf } from './maquettes/hub3/lib.mjs';
 import { writePNG } from './grand/lib.mjs'; // keeps the alpha channel
 import { builder, boundsOf, add } from './maquettes/hub3/chiefs3.mjs';
-import { partsSdf } from './maquettes/hub3/lib.mjs';
 
 const cam = camera(38 * Math.PI / 180), SS = 3, SIZE = 1.25, FW = 54, FH = 48, SOLE = 32, RUN = 6; // SIZE: sheet px a unit of the model
 const VIEWS = { side: -Math.PI / 2, dside: -Math.PI / 4, down: 0, uside: -3 * Math.PI / 4, up: Math.PI }; // as foes.gen.mjs: the model looks down +y

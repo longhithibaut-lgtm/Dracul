@@ -224,16 +224,22 @@ class Dark extends Phaser.Filters.Controller {
   constructor(camera: Phaser.Cameras.Scene2D.Camera, look: Look) { super(camera, 'FilterDark'); this.look = look; }
 }
 
+/** What the camera really shows, room px: its shake moves the picture but not its worldView, and the light must follow. */
+function shown(camera: Phaser.Cameras.Scene2D.Camera) {
+  const v = camera.worldView, s = camera.shakeEffect as unknown as { isRunning: boolean; _offsetX: number; _offsetY: number };
+  return s.isRunning ? new Phaser.Geom.Rectangle(v.x - s._offsetX, v.y - s._offsetY, v.width, v.height) : v;
+}
+
 class DarkNode extends Phaser.Renderer.WebGL.RenderNodes.BaseFilterShader {
   constructor(manager: Phaser.Renderer.WebGL.RenderNodes.RenderNodeManager) { super('FilterDark', manager, undefined, FRAG); }
   setupTextures(c: Dark, textures: Phaser.Renderer.WebGL.Wrappers.WebGLTextureWrapper[]) {
-    if (c.quads) { const q = c.quads(c.camera.worldView); c.quad = q.quad; c.lights = q.keys.map(c.tex); }
+    if (c.quads) { const q = c.quads(shown(c.camera)); c.quad = q.quad; c.lights = q.keys.map(c.tex); }
     c.lights.forEach((t, i) => (textures[1 + i] = t));
     textures[5] = c.lut;
     textures[6] = c.albedo;
   }
   setupUniforms(c: Dark) {
-    const pm = this.programManager, v = c.camera.worldView;
+    const pm = this.programManager, v = shown(c.camera);
     for (let i = 0; i < 4; i++) pm.setUniform(`uLight${i}`, 1 + i);
     pm.setUniform('uLut', 5);
     pm.setUniform('uAlbedo', 6);
@@ -357,8 +363,9 @@ export function light(scene: Phaser.Scene, hero: Sprite, enemies: Phaser.Physics
   const over = scene.cameras.add(0, 0, scene.scale.width, scene.scale.height).setName('dark-over');
   const pre = over.preRender.bind(over);
   over.preRender = () => {
+    const v = shown(main);
     // Origin 0: what is pinned to the screen (scroll factor 0: cards, flashes) lands at its place times the zoom.
-    over.setOrigin(0).setZoom(main.zoom).setScroll(main.worldView.x, main.worldView.y).setSize(main.width, main.height).setAlpha(Math.max(1e-3, main.alpha * (1 - (main.fadeEffect as unknown as { alpha: number }).alpha))); // dimmed with it (the pause); never 0: Phaser stops calling preRender on a camera at 0, it would stay hidden after a full fade
+    over.setOrigin(0).setZoom(main.zoom).setScroll(v.x, v.y).setSize(main.width, main.height).setAlpha(Math.max(1e-3, main.alpha * (1 - (main.fadeEffect as unknown as { alpha: number }).alpha))); // dimmed with it (the pause); never 0: Phaser stops calling preRender on a camera at 0, it would stay hidden after a full fade
     pre();
   };
   const sort = () => { // every object to one of the two (the HUD's own camera keeps its own)
