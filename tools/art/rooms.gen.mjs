@@ -131,13 +131,14 @@ function dawn(img) {
   }
   console.log(`dawn: of the visible floor's texels, ${(100 * dark / floorT).toFixed(2)} % burn though painted in shade, ${(100 * bright / floorT).toFixed(2)} % are safe though painted in the sun`);
   // the rim: lit texels of a lit room px touching a shaded one
+  const RIM = S.RIM ?? [1.2, 0.95, 0.35];
   const at = (x, y) => (x >= 0 && y >= 0 && x < RW && y < RH ? lit[y * RW + x] : 1);
   for (let i = 0; i < N; i++) {
     const tx = i % W, ty = (i / W) | 0, x = tx >> 1, y = ty >> 1;
     if (!lit[y * RW + x] || img.depth[i] > 1e8) continue;
     const nx = tx & 1 ? x + 1 : x - 1, ny = ty & 1 ? y + 1 : y - 1;
     if (at(nx, y) && at(x, ny)) continue;
-    img.out[i * 3] *= 1.2; img.out[i * 3 + 1] *= 0.95; img.out[i * 3 + 2] *= 0.35;
+    for (let k = 0; k < 3; k++) img.out[i * 3 + k] *= RIM[k];
   }
   const rows = [];
   for (let y = 0; y < RH; y++) {
